@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <link rel="icon" type="image/svg+xml" href="__FAVICON__" />
+    <link rel="icon" type="image/x-icon" href="__FAVICON_ICO__" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="color-scheme" content="light" />
+    <meta name="theme-color" content="#F8FAFC" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <meta name="apple-mobile-web-app-title" content="TransitSync" />
+    <link rel="apple-touch-icon" href="__APPLE_TOUCH_ICON__" />
+    <meta
+      name="description"
+      content="TransitSync | RFID campus shuttle operations console for fleet, attendance, alerts and access control."
+    />
+    <title>TransitSync | Campus Shuttle Tracking</title>
+    <!-- Normalize any legacy cached tab title and drop stale service workers
+         before the app boots. Same-origin classic script, no inline CSP needed. -->
+    <script src="/title-guard.js"></script>
+    <!-- Self-hosted type: no Google Fonts CDN, no remote stylesheet. -->
+    <link rel="preload" as="font" type="font/woff2" href="/assets/fonts/plus-jakarta-sans-latin.woff2" crossorigin />
+    <link rel="preload" as="font" type="font/woff2" href="/assets/fonts/inter-latin.woff2" crossorigin />
+    <!-- Theme bootstrap runs before paint so dark mode never flashes light. -->
+    <link rel="preload" as="script" href="/theme.js" />
+    <script src="/theme.js"></script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.jsx"></script>
+  </body>
+</html>

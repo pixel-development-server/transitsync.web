@@ -1,0 +1,24 @@
+# Cloudflare Worker edge router for TransitSync.
+# Copy to wrangler.toml (in this directory), set PRIMARY_ORIGIN, then:
+#   npx wrangler deploy
+#   npx wrangler route put "transitsync.me/*" transitsync-edge
+#
+# PRIMARY_ORIGIN must be a hostname that is NOT matched by that route, otherwise
+# the Worker will fetch itself. Use a dedicated origin hostname (tunnel or A
+# record) that bypasses the Worker, e.g. origin.transitsync.me.
+#
+# Alternatively, create the same binding in the Cloudflare dashboard:
+#   Workers & Pages -> transitsync-edge -> Settings -> Variables.
+#
+# There is no secondary origin. When the primary is unhealthy the Worker returns
+# a clean 503; all hosting lives on this one self-hosted server.
+
+name = "transitsync-edge"
+main = "failover-worker.js"
+compatibility_date = "2026-01-01"
+
+[vars]
+PRIMARY_ORIGIN = "https://origin.transitsync.me"
+
+# No secrets are needed by the Worker. Keep Google OAuth configuration on the
+# primary server only.

@@ -1,0 +1,1746 @@
+@import 'tailwindcss';
+
+/* Self-hosted variable fonts. Swapping either file under
+   client/public/assets/fonts/ changes every screen without touching a CDN. */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 400 700;
+  font-display: swap;
+  src: url('/assets/fonts/inter-latin.woff2') format('woff2');
+}
+
+@font-face {
+  font-family: 'Plus Jakarta Sans';
+  font-style: normal;
+  font-weight: 500 800;
+  font-display: swap;
+  src: url('/assets/fonts/plus-jakarta-sans-latin.woff2') format('woff2');
+}
+
+/*
+ * Design tokens.
+ *
+ * Light is the default console theme: a clean, soft-shadowed SaaS surface
+ * (white cards on `#F8FAFC`, deep royal blue accent). The dark "operations wall"
+ * theme is still available behind the sidebar toggle and is expressed purely by
+ * overriding the same variables under `.dark`.
+ *
+ * Every colour the app references — the semantic `ink` (surfaces) and `mist`
+ * (text) ramps, the `brand` accent, plus the specific Tailwind palette shades
+ * used for status pills — is backed by a CSS variable here. That means a page
+ * never needs a theme-specific class: `text-mist-100` is charcoal on light and
+ * near-white on dark without a single `dark:` override.
+ */
+@theme {
+  /* --- Surfaces (light default) ------------------------------------------ */
+  /* Spec anchors: #F8FAFC canvas, #E2E8F0 hairlines, #FFFFFF cards. */
+  --color-ink-950: #f8fafc;
+  --color-ink-900: #ffffff;
+  --color-ink-850: #f1f5f9;
+  --color-ink-800: #f1f5f9;
+  --color-ink-700: #e2e8f0;
+  --color-ink-600: #cbd5e1;
+  --color-ink-500: #94a3b8;
+
+  /* --- Text (light default) ---------------------------------------------- */
+  --color-mist-100: #0f172a;
+  --color-mist-200: #1e293b;
+  --color-mist-300: #334155;
+  --color-mist-400: #475569;
+  /* A touch darker than slate-500 so 11px muted captions clear WCAG AA (4.5:1)
+     on the sunken KPI surface (#f1f5f9), not just on pure white. */
+  --color-mist-500: #5f6b7a;
+  --color-mist-600: #64748b;
+
+  /* --- Brand accent ------------------------------------------------------ */
+  --color-brand-300: #3b6bff;
+  --color-brand-400: #1d4ed8;
+  --color-brand-500: #0b36d1;
+  --color-brand-600: #092bb0;
+
+  --color-good-400: #059669;
+  --color-good-500: #10b981;
+  --color-warn-400: #d97706;
+  --color-warn-500: #f59e0b;
+  --color-bad-400: #dc2626;
+  --color-bad-500: #ef4444;
+  --color-info-400: #7c3aed;
+
+  /* --- Tailwind palette shades used by status pills ---------------------- */
+  /* Light: deep, high-contrast text/solid values for a white background. */
+  --color-sky-300: #1d4ed8;
+  --color-sky-400: #1d4ed8;
+  --color-sky-500: #0b36d1;
+  --color-sky-600: #092bb0;
+
+  --color-emerald-300: #047857;
+  --color-emerald-400: #047857;
+  --color-emerald-500: #059669;
+  --color-emerald-600: #047857;
+
+  --color-amber-300: #b45309;
+  --color-amber-400: #b45309;
+  --color-amber-500: #d97706;
+  --color-amber-600: #b45309;
+
+  --color-red-300: #b91c1c;
+  --color-red-400: #dc2626;
+  --color-red-500: #dc2626;
+  --color-red-600: #b91c1c;
+
+  --color-violet-300: #6d28d9;
+  --color-violet-400: #6d28d9;
+  --color-violet-500: #7c3aed;
+  --color-violet-600: #6d28d9;
+
+  --color-slate-400: #64748b;
+  --color-slate-500: #475569;
+  --color-slate-600: #475569;
+
+  --color-orange-500: #ea580c;
+  --color-rose-500: #e11d48;
+
+  --font-sans: 'Inter', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --font-display: 'Plus Jakarta Sans', 'Inter', ui-sans-serif, system-ui, sans-serif;
+  --font-mono: ui-monospace, 'JetBrains Mono', 'Cascadia Code', Menlo, monospace;
+
+  /* --- Modern type scale -------------------------------------------------- */
+  /* Each step pairs size with a tighter, readable line height so dense tables
+     and long captions stay legible without extra `leading-*` utility noise. */
+  --text-2xs: 0.6875rem/1.45;
+  --text-xs: 0.75rem/1.5;
+  --text-sm: 0.875rem/1.55;
+  --text-base: 1rem/1.6;
+  --text-lg: 1.125rem/1.5;
+  --text-xl: 1.25rem/1.4;
+  --text-2xl: 1.5rem/1.3;
+  --text-3xl: 1.875rem/1.2;
+
+  /* Heading/label refinements used across the design system. */
+  --font-weight-medium: 500;
+  --font-weight-semibold: 600;
+  --font-weight-bold: 700;
+  --tracking-tight: -0.015em;
+  --tracking-snug: -0.01em;
+  --tracking-wide: 0.04em;
+  --tracking-wider: 0.07em;
+
+  /* --- Radii / elevation -------------------------------------------------- */
+  /* One consistent radius ladder + subtle depth steps for cards and popovers. */
+  --radius-sm: 8px;
+  --radius-md: 10px;
+  --radius-lg: 12px;
+  --radius-xl: 16px;
+  --radius-2xl: 20px;
+  --shadow-sm: 0 1px 2px rgb(15 23 42 / 0.05);
+  --shadow-md: 0 4px 12px -4px rgb(15 23 42 / 0.14);
+  --shadow-lg: 0 12px 28px -12px rgb(15 23 42 / 0.2);
+  --shadow-xl: 0 20px 44px -18px rgb(15 23 42 / 0.26);
+  --shadow-2xl: 0 28px 60px -22px rgb(15 23 42 / 0.34);
+
+  /* --- Motion: every transition/animation runs at 0.5x the old duration --- */
+  --default-transition-duration: 150ms;
+  --animate-spin: spin 0.5s linear infinite;
+  --animate-pulse: pulse 1s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+  --animate-ts-modal-in: ts-modal-in 120ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+@layer base {
+  :root {
+    --surface: #f8fafc;
+    --surface-raised: #ffffff;
+    --surface-sunken: #f1f5f9;
+    --border-subtle: #e2e8f0;
+    --border-input: #cbd5e1;
+    --text-strong: #0f172a;
+    --text-muted: #64748b;
+    --surface-input: #ffffff;
+    --accent: #2563eb;
+    --accent-hover: #1d4ed8;
+    --focus-ring: 0 0 0 3px rgb(37 99 235 / 0.18);
+    /* Brand lockup: blue box in light mode, slate box on the dark canvas. */
+    --brand-box: #2563eb;
+    --brand-box-border: #1d4ed8;
+    --brand-glyph: #ffffff;
+    --transition-theme:
+      background-color 200ms ease-out, border-color 200ms ease-out,
+      color 200ms ease-out, box-shadow 200ms ease-out;
+    /* Soft-shadowed, opaque card recipe — no frosted glass on light. */
+    --glass-fill: #ffffff;
+    --glass-fill-strong: #ffffff;
+    --glass-border: #e2e8f0;
+    --glass-blur: 0px;
+    --glass-shadow:
+      0 1px 2px rgb(15 23 42 / 0.04), 0 12px 32px -20px rgb(15 23 42 / 0.18);
+    --glass-sheen: none;
+    color-scheme: light;
+  }
+
+  .dark {
+    /* Neutral elevation scale anchored on #161616. Every surface, border and
+       text shade below is derived from that canvas, not a blue-slate ramp. */
+    --color-ink-950: #161616;
+    --color-ink-900: #1e1e1e;
+    --color-ink-850: #242424;
+    --color-ink-800: #242424;
+    --color-ink-700: #2c2c2c;
+    --color-ink-600: #383838;
+    --color-ink-500: #525252;
+
+    --color-mist-100: #f5f5f5;
+    --color-mist-200: #d4d4d4;
+    --color-mist-300: #a3a3a3;
+    --color-mist-400: #a3a3a3;
+    --color-mist-500: #a3a3a3;
+    --color-mist-600: #737373;
+
+    --color-brand-300: #60a5fa;
+    --color-brand-400: #3b82f6;
+    --color-brand-500: #2563eb;
+    --color-brand-600: #1d4ed8;
+
+    --color-good-400: #34d399;
+    --color-good-500: #10b981;
+    --color-warn-400: #fbbf24;
+    --color-warn-500: #f59e0b;
+    --color-bad-400: #f87171;
+    --color-bad-500: #ef4444;
+    --color-info-400: #a78bfa;
+
+    --color-sky-300: #60a5fa;
+    --color-sky-400: #3b82f6;
+    --color-sky-500: #2563eb;
+    --color-sky-600: #1d4ed8;
+
+    --color-emerald-300: #6ee7b7;
+    --color-emerald-400: #34d399;
+    --color-emerald-500: #10b981;
+    --color-emerald-600: #059669;
+
+    --color-amber-300: #fcd34d;
+    --color-amber-400: #fbbf24;
+    --color-amber-500: #f59e0b;
+    --color-amber-600: #d97706;
+
+    --color-red-300: #fca5a5;
+    --color-red-400: #f87171;
+    --color-red-500: #ef4444;
+    --color-red-600: #dc2626;
+
+    --color-violet-300: #c4b5fd;
+    --color-violet-400: #a78bfa;
+    --color-violet-500: #8b5cf6;
+    --color-violet-600: #7c3aed;
+
+    --color-slate-400: #a3a3a3;
+    --color-slate-500: #737373;
+    --color-slate-600: #737373;
+
+    --color-orange-500: #f97316;
+    --color-rose-500: #f43f5e;
+
+    --surface: #161616;
+    --surface-raised: #1e1e1e;
+    --surface-sunken: #242424;
+    --surface-input: #242424;
+    --border-subtle: #2c2c2c;
+    --border-input: #383838;
+    --text-strong: #f5f5f5;
+    --text-muted: #a3a3a3;
+    --accent: #2563eb;
+    --accent-hover: #3b82f6;
+    --focus-ring: 0 0 0 3px rgb(59 130 246 / 0.35);
+    --brand-box: #262626;
+    --brand-box-border: #3a3a3a;
+    --brand-glyph: #ffffff;
+    /* Opaque elevated panels over the #161616 canvas. */
+    --glass-fill: #1e1e1e;
+    --glass-fill-strong: #1e1e1e;
+    --glass-border: #2c2c2c;
+    --glass-blur: 0px;
+    --glass-shadow:
+      0 18px 40px -22px rgb(0 0 0 / 0.65), inset 0 1px 0 0 rgb(255 255 255 / 0.04);
+    --glass-sheen: none;
+    color-scheme: dark;
+  }
+
+  /* Auth surfaces use the dedicated `.login-shell` token set in the
+     components layer below: light and dark are both fully themed. */
+
+  * {
+    border-color: var(--border-subtle);
+  }
+
+  html,
+  body,
+  #root {
+    height: 100%;
+  }
+
+  html,
+  body {
+    /* Kill page-level horizontal scrolling. Data tables opt back in with their
+       own `overflow-x-auto` wrapper, so they still scroll where intended. */
+    overflow-x: clip;
+  }
+
+  input,
+  select,
+  textarea {
+    /* Form controls otherwise keep an intrinsic min-content width and push
+       flex/grid parents wider than the viewport on small phones. */
+    min-width: 0;
+  }
+
+  html {
+    /* Stop iOS Safari from inflating text when a phone is turned landscape. */
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+  }
+
+  /* Kill the grey tap flash and the double-tap zoom delay for an app-like feel. */
+  a,
+  button,
+  [role='button'],
+  label,
+  summary {
+    -webkit-tap-highlight-color: transparent;
+    touch-action: manipulation;
+  }
+
+  body {
+    margin: 0;
+    background: var(--surface);
+    color: var(--text-strong);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+    transition: var(--transition-theme);
+  }
+
+  /* Tabular figures everywhere numbers are compared in columns. */
+  table,
+  .tabular {
+    font-variant-numeric: tabular-nums;
+  }
+
+  ::selection {
+    background: var(--color-brand-500);
+    color: #fff;
+  }
+
+  /* Scrollbars that do not fight the surface. */
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: var(--color-ink-600) transparent;
+  }
+
+  *::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+  }
+
+  *::-webkit-scrollbar-thumb {
+    background: var(--color-ink-600);
+    border-radius: 9999px;
+    border: 2px solid transparent;
+    background-clip: content-box;
+  }
+
+  *::-webkit-scrollbar-thumb:hover {
+    background: var(--color-ink-500);
+    background-clip: content-box;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-brand-400);
+    outline-offset: 2px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+}
+
+@layer components {
+  /* -----------------------------------------------------------------------
+   * Login shell: one token set drives both themes. The card stays centred
+   * while the brand and theme switch are pinned to the viewport.
+   * -------------------------------------------------------------------- */
+  .login-shell {
+    /* Plain canvas: a light neutral wash, no scene and no decorative layers. */
+    --login-canvas: #f8fafc;
+    --login-canvas-end: #e8f1ff;
+    --login-card: #ffffff;
+    --login-card-border: #e2e8f0;
+    --login-card-shadow: 0 20px 60px -28px rgb(15 23 42 / 0.28);
+    --login-text: #0f172a;
+    --login-muted: #475569;
+    --login-soft: #64748b;
+    --login-field: #ffffff;
+    --login-field-border: #cbd5e1;
+    --login-field-hover: #f8fafc;
+    --login-focus: #2563eb;
+    --login-focus-ring: rgb(37 99 235 / 0.16);
+    --login-button: #2563eb;
+    --login-button-hover: #1d4ed8;
+    --login-google: #ffffff;
+    --login-google-border: #e2e8f0;
+    --login-google-text: #0f172a;
+    --login-google-hover: #f8fafc;
+    --login-chip: rgb(255 255 255 / 0.92);
+    --login-chip-border: #e2e8f0;
+    --login-divider: rgb(100 116 139 / 0.45);
+    --login-brand-text: #0f172a;
+    --login-accent: #2563eb;
+    --login-warn: #b45309;
+    --login-warn-border: #fde68a;
+    --login-bad: #dc2626;
+    --login-bad-border: #fecaca;
+    --login-overlay: rgb(15 23 42 / 0.48);
+    background: linear-gradient(180deg, var(--login-canvas) 0%, var(--login-canvas-end) 100%);
+    color: var(--login-text);
+    color-scheme: light;
+    font-family: var(--font-sans);
+    transition: background 300ms ease-out, color 300ms ease-out;
+  }
+
+  .dark .login-shell {
+    --login-canvas: #161616;
+    --login-canvas-end: #161616;
+    --login-card: #1e1e1e;
+    --login-card-border: #2c2c2c;
+    --login-card-shadow:
+      0 28px 70px -28px rgb(0 0 0 / 0.65), inset 0 1px 0 rgb(255 255 255 / 0.04);
+    --login-text: #f5f5f5;
+    --login-muted: #a3a3a3;
+    --login-soft: #a3a3a3;
+    --login-field: #242424;
+    --login-field-border: #383838;
+    --login-field-hover: #2c2c2c;
+    --login-focus: #3b82f6;
+    --login-focus-ring: rgb(59 130 246 / 0.35);
+    --login-button: #2563eb;
+    --login-button-hover: #3b82f6;
+    --login-google: #ffffff;
+    --login-google-border: #e2e8f0;
+    --login-google-text: #0f172a;
+    --login-google-hover: #f1f5f9;
+    --login-chip: #242424;
+    --login-chip-border: #333333;
+    --login-divider: rgb(163 163 163 / 0.42);
+    --login-brand-text: #f5f5f5;
+    --login-accent: #60a5fa;
+    --login-warn: #fbbf24;
+    --login-warn-border: #78350f;
+    --login-bad: #f87171;
+    --login-bad-border: #7f1d1d;
+    --login-overlay: rgb(0 0 0 / 0.78);
+    color-scheme: dark;
+  }
+
+  .login-brand {
+    /* Only the inner mark is boxed; the lockup itself stays unboxed. */
+    position: fixed;
+    top: calc(1rem + env(safe-area-inset-top));
+    left: calc(1rem + env(safe-area-inset-left));
+    z-index: 30;
+    animation: ts-login-brand-in 420ms cubic-bezier(0.22, 1, 0.36, 1) both;
+    will-change: transform, opacity;
+  }
+
+  .brand-logo__box {
+    display: inline-flex;
+    width: 2.5rem;
+    height: 2.5rem;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: center;
+    border: 1px solid var(--brand-box-border);
+    border-radius: 0.75rem;
+    background: var(--brand-box);
+    color: var(--brand-glyph);
+    box-shadow: 0 6px 16px -10px rgb(0 0 0 / 0.5);
+    transition:
+      background-color 300ms ease-out,
+      border-color 300ms ease-out,
+      color 300ms ease-out,
+      box-shadow 300ms ease-out;
+  }
+
+  .brand-logo__glyph {
+    width: 62%;
+    height: 62%;
+    transition: color 300ms ease-out, background-color 300ms ease-out;
+  }
+
+  .login-brand__wordmark {
+    display: block;
+    color: var(--login-brand-text, var(--text-strong));
+    font-family: var(--font-display);
+    font-size: 1.02rem;
+    font-weight: 800;
+    letter-spacing: -0.025em;
+    line-height: 1;
+    white-space: nowrap;
+    transition: color 300ms ease-out;
+  }
+
+  /* The sidebar uses the same unboxed wordmark as the auth screen. */
+  .app-brand {
+    gap: 0.625rem;
+  }
+
+  .app-brand .login-brand__wordmark {
+    color: var(--text-strong);
+    font-size: 0.9rem;
+  }
+
+  .login-card {
+    position: relative;
+    width: 100%;
+    max-width: 430px;
+    padding: 1.5rem;
+    border: 1px solid var(--login-card-border);
+    border-radius: 1.5rem;
+    background: var(--login-card);
+    box-shadow: var(--login-card-shadow);
+    animation: ts-login-card-in 440ms cubic-bezier(0.22, 1, 0.36, 1) both;
+    transition:
+      background-color 300ms ease-out,
+      border-color 300ms ease-out,
+      box-shadow 300ms ease-out,
+      transform 300ms cubic-bezier(0.22, 1, 0.36, 1);
+    will-change: transform, opacity;
+  }
+
+  .login-icon {
+    display: grid;
+    place-items: center;
+    width: 3rem;
+    height: 3rem;
+    border-radius: 1rem;
+    background: var(--login-button);
+    color: #ffffff;
+    box-shadow: 0 14px 30px -14px var(--login-focus);
+    transition: background-color 300ms ease-out, box-shadow 300ms ease-out, transform 300ms ease-out;
+  }
+
+  .login-title {
+    color: var(--login-text);
+    font-family: var(--font-display);
+    font-size: 1.65rem;
+    font-weight: 700;
+    letter-spacing: -0.03em;
+    line-height: 1.2;
+  }
+
+  .login-subtitle,
+  .login-label,
+  .login-footer,
+  .login-shortcut,
+  .login-divider-text {
+    color: var(--login-muted);
+  }
+
+  .login-label {
+    display: block;
+    margin-bottom: 0.375rem;
+    font-size: 0.72rem;
+    font-weight: 600;
+    letter-spacing: 0.01em;
+  }
+
+  .login-input {
+    width: 100%;
+    min-width: 0;
+    padding: 0.75rem 3rem 0.75rem 2.75rem;
+    border: 1px solid var(--login-field-border);
+    border-radius: 0.75rem;
+    background: var(--login-field);
+    color: var(--login-text);
+    font-family: var(--font-sans);
+    font-size: 0.875rem;
+    font-variant-numeric: tabular-nums;
+    outline: none;
+    transition:
+      background-color 300ms ease-out,
+      border-color 300ms ease-out,
+      box-shadow 300ms ease-out,
+      color 300ms ease-out;
+  }
+
+  .login-input::placeholder {
+    color: var(--login-soft);
+  }
+
+  .login-input:hover {
+    border-color: var(--login-focus);
+  }
+
+  .login-input:focus {
+    border-color: var(--login-focus);
+    box-shadow: 0 0 0 3px var(--login-focus-ring);
+  }
+
+  .login-input--error {
+    border-color: var(--login-bad);
+  }
+
+  .login-input-icon {
+    position: absolute;
+    top: 50%;
+    left: 1rem;
+    color: var(--login-soft);
+    transform: translateY(-50%);
+    pointer-events: none;
+  }
+
+  .login-input-action {
+    position: absolute;
+    top: 50%;
+    right: 0.75rem;
+    color: var(--login-soft);
+    transform: translateY(-50%);
+    transition: color 300ms ease-out, transform 300ms ease-out;
+  }
+
+  .login-input-action:hover {
+    color: var(--login-text);
+    transform: translateY(-50%) scale(1.06);
+  }
+
+  .login-link {
+    color: var(--login-text);
+    font-size: 0.8rem;
+    font-weight: 600;
+    text-decoration-line: underline;
+    text-decoration-color: var(--login-divider);
+    text-underline-offset: 4px;
+    transition: color 300ms ease-out, text-decoration-color 300ms ease-out;
+  }
+
+  .login-link:hover {
+    color: var(--login-focus);
+    text-decoration-color: var(--login-focus);
+  }
+
+  .login-primary {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    width: 100%;
+    height: 3rem;
+    border-radius: 9999px;
+    background: var(--login-button);
+    color: #ffffff;
+    font-size: 0.875rem;
+    font-weight: 600;
+    box-shadow: 0 14px 30px -16px var(--login-focus);
+    transition:
+      background-color 300ms ease-out,
+      box-shadow 300ms ease-out,
+      transform 300ms cubic-bezier(0.22, 1, 0.36, 1),
+      opacity 300ms ease-out;
+    will-change: transform;
+  }
+
+  .login-primary:hover:not(:disabled) {
+    background: var(--login-button-hover);
+    transform: translateY(-1px);
+  }
+
+  .login-primary:active:not(:disabled) {
+    transform: translateY(0) scale(0.99);
+  }
+
+  .login-primary:disabled {
+    cursor: not-allowed;
+    opacity: 0.62;
+  }
+
+  .login-google-button {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.625rem;
+    width: 100%;
+    height: 3rem;
+    border: 1px solid var(--login-google-border, var(--login-field-border));
+    border-radius: 9999px;
+    background: var(--login-google, var(--login-field));
+    color: var(--login-google-text, var(--login-text));
+    font-size: 0.875rem;
+    font-weight: 600;
+    transition:
+      background-color 300ms ease-out,
+      border-color 300ms ease-out,
+      color 300ms ease-out,
+      transform 300ms cubic-bezier(0.22, 1, 0.36, 1);
+    will-change: transform;
+  }
+
+  .login-google-button:hover:not(:disabled) {
+    background: var(--login-google-hover, var(--login-field-hover));
+    border-color: var(--login-focus);
+  }
+
+  .login-google-button:active:not(:disabled) {
+    transform: scale(0.99);
+  }
+
+  .login-google-button:disabled {
+    cursor: not-allowed;
+    opacity: 0.62;
+  }
+
+  .login-connection,
+  .login-last-email,
+  .login-caps-warning,
+  .login-hint,
+  .login-shortcut {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    font-size: 0.72rem;
+    line-height: 1.45;
+  }
+
+  .login-connection {
+    justify-content: center;
+    margin-top: 0.55rem;
+    color: var(--login-muted);
+    transition: color 300ms ease-out;
+  }
+
+  .login-connection__dot {
+    width: 0.45rem;
+    height: 0.45rem;
+    flex-shrink: 0;
+    border-radius: 9999px;
+    background: var(--login-soft);
+    box-shadow: 0 0 0 3px var(--login-focus-ring);
+    transition: background-color 300ms ease-out, box-shadow 300ms ease-out;
+  }
+
+  .login-connection--online .login-connection__dot {
+    background: #2563eb;
+    box-shadow: 0 0 0 3px rgb(37 99 235 / 0.2);
+  }
+
+  .login-connection--offline .login-connection__dot {
+    background: var(--login-bad);
+    box-shadow: 0 0 0 3px rgb(248 113 113 / 0.18);
+  }
+
+  .dark .login-connection--online .login-connection__dot {
+    background: #3b82f6;
+    box-shadow: 0 0 0 3px rgb(59 130 246 / 0.25);
+  }
+
+  .login-last-email {
+    width: 100%;
+    max-width: 100%;
+    margin-bottom: 0.5rem;
+    border: 1px solid var(--login-chip-border);
+    border-radius: 0.75rem;
+    background: var(--login-chip);
+    color: var(--login-soft);
+    transition: background-color 300ms ease-out, border-color 300ms ease-out;
+  }
+
+  .login-last-email__pick {
+    display: flex;
+    min-width: 0;
+    flex: 1 1 auto;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.05rem;
+    padding: 0.35rem 0.55rem;
+    text-align: left;
+  }
+
+  .login-last-email__label {
+    color: var(--login-soft);
+    font-size: 0.64rem;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+  }
+
+  .login-last-email__value {
+    max-width: 100%;
+    overflow: hidden;
+    color: var(--login-text);
+    font-weight: 600;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .login-last-email__clear {
+    display: grid;
+    width: 1.9rem;
+    height: 1.9rem;
+    flex-shrink: 0;
+    margin-right: 0.25rem;
+    place-items: center;
+    border-radius: 0.5rem;
+    color: var(--login-soft);
+    transition: background-color 200ms ease-out, color 200ms ease-out;
+  }
+
+  .login-last-email__clear:hover {
+    background: var(--login-field-hover);
+    color: var(--login-text);
+  }
+
+  .login-inline-error,
+  .login-caps-warning {
+    display: flex;
+    align-items: center;
+    gap: 0.35rem;
+    margin-top: 0.375rem;
+    font-size: 0.72rem;
+    font-weight: 600;
+    line-height: 1.45;
+  }
+
+  .login-inline-error {
+    color: var(--login-bad);
+  }
+
+  .login-inline-success {
+    display: flex;
+    align-items: center;
+    gap: 0.35rem;
+    margin-top: 0.375rem;
+    color: var(--color-good-400);
+    font-size: 0.72rem;
+    font-weight: 600;
+    line-height: 1.45;
+  }
+
+  .dark .login-inline-success {
+    color: var(--color-good-400);
+  }
+
+  .login-caps-warning {
+    color: var(--login-warn);
+  }
+
+  .login-hint {
+    margin-top: 0.5rem;
+    color: var(--login-muted);
+  }
+
+  .login-shortcut {
+    justify-content: center;
+    margin-top: 0.6rem;
+  }
+
+  .login-shortcut kbd {
+    padding: 0.05rem 0.35rem;
+    border: 1px solid var(--login-chip-border);
+    border-radius: 0.3rem;
+    background: var(--login-chip);
+    color: var(--login-text);
+    font-family: var(--font-sans);
+    font-size: 0.68rem;
+    font-weight: 600;
+  }
+
+  .login-notice {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.625rem;
+    padding: 0.65rem 0.8rem;
+    border: 1px solid var(--login-chip-border);
+    border-radius: 0.75rem;
+    background: var(--login-chip);
+    color: var(--login-muted);
+    font-size: 0.78rem;
+    line-height: 1.55;
+  }
+
+  .login-notice--error {
+    border-color: var(--login-bad-border);
+    color: var(--login-bad);
+  }
+
+  .login-notice--warn {
+    border-color: var(--login-warn-border);
+    color: var(--login-warn);
+  }
+
+  .login-notice--info {
+    border-color: var(--login-focus-ring);
+    color: var(--login-focus);
+  }
+
+  .login-edit-button {
+    display: flex;
+    width: 100%;
+    align-items: center;
+    gap: 0.625rem;
+    padding: 0.625rem 0.75rem;
+    border: 1px solid var(--login-field-border);
+    border-radius: 0.75rem;
+    background: var(--login-field);
+    text-align: left;
+    transition: background-color 300ms ease-out, border-color 300ms ease-out;
+  }
+
+  .login-edit-button:hover {
+    border-color: var(--login-focus);
+    background: var(--login-field-hover);
+  }
+
+  .login-edit-button__label {
+    display: block;
+    color: var(--login-soft);
+    font-size: 0.62rem;
+    font-weight: 600;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+  }
+
+  .login-edit-button__value {
+    display: block;
+    overflow: hidden;
+    color: var(--login-text);
+    font-size: 0.85rem;
+    font-weight: 600;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .login-edit-button__action {
+    display: flex;
+    flex-shrink: 0;
+    align-items: center;
+    gap: 0.25rem;
+    color: var(--login-soft);
+    font-size: 0.72rem;
+    font-weight: 600;
+    transition: color 300ms ease-out;
+  }
+
+  .login-edit-button:hover .login-edit-button__action {
+    color: var(--login-text);
+  }
+
+  .login-rule-track {
+    height: 0.25rem;
+    flex: 1 1 0%;
+    border-radius: 9999px;
+    background: var(--login-chip);
+    transition: background-color 300ms ease-out;
+  }
+
+  .login-rule-track--passed {
+    background: var(--color-good-500);
+  }
+
+  .login-rule-text {
+    display: flex;
+    align-items: center;
+    gap: 0.25rem;
+    color: var(--login-soft);
+    font-size: 0.68rem;
+  }
+
+  .login-rule-text--passed {
+    color: var(--color-good-400);
+  }
+
+  .dark .login-rule-text--passed {
+    color: var(--color-good-400);
+  }
+
+  .login-divider-line {
+    height: 1px;
+    flex: 1 1 0%;
+    background-image: radial-gradient(circle, var(--login-divider) 1px, transparent 1px);
+    background-size: 6px 1px;
+  }
+
+  .login-divider-text {
+    flex-shrink: 0;
+    font-size: 0.7rem;
+    font-weight: 500;
+  }
+
+  .login-footer {
+    margin-top: 1.25rem;
+    text-align: center;
+    font-size: 0.7rem;
+    line-height: 1.6;
+  }
+
+  .login-progress {
+    height: 3px;
+    overflow: hidden;
+    border-radius: 9999px;
+    background: var(--login-chip);
+  }
+
+  .login-progress > span {
+    display: block;
+    width: 38%;
+    height: 100%;
+    border-radius: inherit;
+    background: var(--login-button);
+    animation: ts-login-progress 1.1s ease-in-out infinite;
+  }
+
+  .login-redirect {
+    position: fixed;
+    inset: 0;
+    z-index: 60;
+    display: grid;
+    place-items: center;
+    padding: 1rem;
+    background: var(--login-overlay);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    animation: ts-login-fade-in 200ms ease-out both;
+  }
+
+  .login-redirect__panel {
+    position: relative;
+    overflow: hidden;
+    width: min(100%, 360px);
+    padding: 1.15rem 1.25rem 1.35rem;
+    border: 1px solid var(--login-card-border);
+    border-radius: 1.25rem;
+    background: var(--login-card);
+    box-shadow: var(--login-card-shadow);
+    color: var(--login-text);
+  }
+
+  .login-redirect__title {
+    font-family: var(--font-display);
+    font-size: 0.95rem;
+    font-weight: 700;
+  }
+
+  .login-redirect__note {
+    margin-top: 0.2rem;
+    color: var(--login-muted);
+    font-size: 0.75rem;
+  }
+
+  .login-redirect__panel .login-progress {
+    margin-top: 0.9rem;
+  }
+
+  .ts-theme-toggle {
+    position: fixed;
+    right: calc(1.25rem + env(safe-area-inset-right));
+    bottom: calc(1.25rem + env(safe-area-inset-bottom));
+    z-index: 50;
+    display: grid;
+    place-items: center;
+    width: 2.75rem;
+    height: 2.75rem;
+    border: 1px solid var(--border-input);
+    border-radius: 9999px;
+    background: var(--surface-input);
+    color: var(--text-strong);
+    box-shadow: 0 12px 30px -14px rgb(0 0 0 / 0.5);
+    transition:
+      background-color 300ms ease-out,
+      border-color 300ms ease-out,
+      color 300ms ease-out,
+      transform 300ms cubic-bezier(0.22, 1, 0.36, 1),
+      box-shadow 300ms ease-out;
+    will-change: transform;
+  }
+
+  .ts-theme-toggle:hover {
+    transform: translateY(-2px) scale(1.04);
+    box-shadow: 0 16px 36px -16px rgb(0 0 0 / 0.6);
+  }
+
+  .ts-theme-toggle:active {
+    transform: translateY(0) scale(0.95);
+  }
+
+  .ts-theme-toggle__glyph {
+    display: grid;
+    place-items: center;
+    animation: ts-login-theme-pop 300ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+
+  /*
+   * Card: white panel on light, opaque #1E1E1E panel on dark. Both come from
+   * the same `--glass-*` variables so `.card` needs no theme branch.
+   */
+  .card {
+    position: relative;
+    background: var(--glass-fill);
+    background-image: var(--glass-sheen);
+    border: 1px solid var(--glass-border);
+    border-radius: var(--radius-xl);
+    backdrop-filter: blur(var(--glass-blur)) saturate(140%);
+    -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(140%);
+    box-shadow: var(--glass-shadow);
+    transition: var(--transition-theme);
+  }
+
+  /* Ambient colour wash behind elevated panels. Dark theme only — the light
+   * SaaS surface is intentionally flat white. */
+  .aurora {
+    display: none;
+    position: fixed;
+    inset: 0;
+    z-index: 0;
+    pointer-events: none;
+    overflow: hidden;
+  }
+
+  .dark .aurora {
+    display: block;
+  }
+
+  .aurora::before,
+  .aurora::after {
+    content: '';
+    position: absolute;
+    width: 46rem;
+    height: 46rem;
+    border-radius: 50%;
+    filter: blur(96px);
+  }
+
+  .aurora::before {
+    top: -18rem;
+    right: -12rem;
+    background: radial-gradient(circle, rgb(37 99 235 / 0.14), transparent 68%);
+  }
+
+  .aurora::after {
+    bottom: -22rem;
+    left: -14rem;
+    background: radial-gradient(circle, rgb(139 92 246 / 0.1), transparent 68%);
+  }
+
+  .glass-strong {
+    background: var(--glass-fill-strong);
+    background-image: var(--glass-sheen);
+    border: 1px solid var(--glass-border);
+    backdrop-filter: blur(var(--glass-blur)) saturate(140%);
+    -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(140%);
+    box-shadow: var(--glass-shadow);
+    transition: var(--transition-theme);
+  }
+
+  .field {
+    width: 100%;
+    /* Inputs must be allowed to shrink inside flex/grid form rows on phones. */
+    min-width: 0;
+    background: var(--surface-input);
+    border: 1px solid var(--border-input);
+    border-radius: var(--radius-md);
+    padding: 0.55rem 0.75rem;
+    font-size: 0.875rem;
+    line-height: 1.5;
+    letter-spacing: 0.005em;
+    color: var(--text-strong);
+    transition: var(--transition-theme);
+  }
+
+  .field::placeholder {
+    color: var(--text-muted);
+    opacity: 0.75;
+  }
+
+  .field:focus {
+    outline: none;
+    border-color: var(--accent);
+    box-shadow: var(--focus-ring);
+  }
+
+  .field:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+  }
+
+  .label {
+    display: block;
+    font-size: 0.7rem;
+    font-weight: 700;
+    line-height: 1.4;
+    letter-spacing: 0.07em;
+    text-transform: uppercase;
+    color: var(--text-muted);
+    margin-bottom: 0.4rem;
+  }
+
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.45rem;
+    max-width: 100%;
+    border-radius: var(--radius-md);
+    padding: 0.55rem 0.9rem;
+    font-size: 0.85rem;
+    line-height: 1.4;
+    font-weight: 600;
+    letter-spacing: 0.005em;
+    white-space: nowrap;
+    cursor: pointer;
+    transition:
+      var(--transition-theme),
+      opacity 200ms ease-out,
+      transform 25ms ease;
+  }
+
+  .btn:active:not(:disabled) {
+    transform: translateY(1px);
+  }
+
+  .btn:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+
+  .btn-primary {
+    background: var(--accent);
+    color: #ffffff;
+    box-shadow: 0 6px 16px -8px color-mix(in srgb, var(--accent) 70%, transparent);
+  }
+
+  .btn-primary:hover:not(:disabled) {
+    background: var(--accent-hover);
+  }
+
+  .btn-ghost {
+    background: transparent;
+    border: 1px solid var(--border-subtle);
+    color: var(--text-strong);
+  }
+
+  .btn-ghost:hover:not(:disabled) {
+    background: color-mix(in srgb, var(--text-strong) 7%, transparent);
+  }
+
+  .btn-danger {
+    background: transparent;
+    border: 1px solid color-mix(in srgb, var(--color-bad-500) 55%, transparent);
+    color: var(--color-bad-400);
+  }
+
+  .btn-danger:hover:not(:disabled) {
+    background: color-mix(in srgb, var(--color-bad-500) 16%, transparent);
+  }
+
+  .chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+    max-width: 100%;
+    border-radius: 9999px;
+    padding: 0.18rem 0.6rem;
+    font-size: 0.7rem;
+    line-height: 1.3;
+    font-weight: 700;
+    letter-spacing: 0.03em;
+    white-space: nowrap;
+  }
+
+  .th {
+    text-align: left;
+    font-size: 0.7rem;
+    font-weight: 700;
+    line-height: 1.3;
+    letter-spacing: 0.07em;
+    text-transform: uppercase;
+    color: var(--text-muted);
+    padding: 0.6rem 0.75rem;
+    white-space: nowrap;
+  }
+
+  .td {
+    padding: 0.65rem 0.75rem;
+    font-size: 0.85rem;
+    line-height: 1.5;
+    vertical-align: middle;
+    /* Long IDs/emails wrap instead of stretching the table past the viewport. */
+    overflow-wrap: break-word;
+  }
+}
+
+/* Live pulse for the SSE indicator and freshly arrived scan rows. */
+@keyframes ts-pulse {
+  0%,
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.35;
+    transform: scale(0.82);
+  }
+}
+
+.ts-pulse {
+  animation: ts-pulse 0.8s ease-in-out infinite;
+}
+
+@keyframes ts-flash {
+  from {
+    background-color: color-mix(in srgb, var(--color-brand-500) 22%, transparent);
+  }
+  to {
+    background-color: transparent;
+  }
+}
+
+/* Login entrance and feedback: transform/opacity only, so the compositor owns
+   every frame. The global reduced-motion rule collapses these to a no-op. */
+@keyframes ts-login-brand-in {
+  from {
+    opacity: 0;
+    transform: translate3d(0, -10px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes ts-login-card-in {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 18px, 0) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes ts-login-fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes ts-login-theme-pop {
+  0% {
+    opacity: 0;
+    transform: rotate(-35deg) scale(0.7);
+  }
+  100% {
+    opacity: 1;
+    transform: rotate(0deg) scale(1);
+  }
+}
+
+@keyframes ts-login-progress {
+  from {
+    transform: translate3d(-100%, 0, 0);
+  }
+  to {
+    transform: translate3d(300%, 0, 0);
+  }
+}
+
+.ts-flash {
+  animation: ts-flash 0.75s ease-out;
+}
+
+/* Two-step sign-in: the credential panel slides in as the email step gives way.
+   Direction encodes forwards/backwards through the flow. */
+@keyframes ts-slide-in-right {
+  from {
+    opacity: 0;
+    transform: translateX(26px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+.ts-slide-in-right {
+  animation: ts-slide-in-right 0.21s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes ts-slide-in-left {
+  from {
+    opacity: 0;
+    transform: translateX(-26px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+.ts-slide-in-left {
+  animation: ts-slide-in-left 0.21s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Dialogs pop in quickly so they never feel like they are fighting the click. */
+@keyframes ts-modal-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.ts-modal-in {
+  animation: ts-modal-in 120ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ts-slide-in-right,
+  .ts-slide-in-left,
+  .ts-modal-in {
+    animation: none;
+  }
+}
+
+/* ---------------------------------------------------------------------------
+ * First-paint splash.
+ *
+ * `theme.js` has already applied `.dark` before this paints, so these tokens
+ * are the whole theme switch: no late class flip, no white flash. The overlay is
+ * fixed so the resolved screen can fade in underneath during the 260ms exit.
+ * Every moving part uses transform/opacity (or a tiny marker position) and is
+ * flattened to a static, readable state for reduced-motion users.
+ * ------------------------------------------------------------------------- */
+
+.ts-splash {
+  --splash-canvas: #e8f1ff;
+  --splash-canvas-end: #f8fafc;
+  --splash-card: rgb(255 255 255 / 0.96);
+  --splash-border: #dbe4f0;
+  --splash-shadow:
+    0 1px 2px rgb(15 23 42 / 0.05), 0 24px 60px -26px rgb(15 23 42 / 0.34);
+  --splash-title: #0f172a;
+  --splash-muted: #475569;
+  --splash-badge: #eef4ff;
+  --splash-badge-border: #cbd8f5;
+  --splash-orbit: #0b36d1;
+  --splash-orbit-track: rgb(11 54 209 / 0.14);
+  --splash-track: #dbe3ee;
+  --splash-fill: linear-gradient(90deg, #3b6bff 0%, #0b36d1 100%);
+  --splash-bus-glow: rgb(11 54 209 / 0.32);
+  --splash-glow: rgb(59 107 255 / 0.12);
+  --splash-sheen: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgb(255 255 255 / 0.9) 50%,
+    transparent 100%
+  );
+  color: var(--splash-title);
+  background: radial-gradient(
+    circle at 50% 38%,
+    var(--splash-canvas) 0%,
+    var(--splash-canvas-end) 68%
+  );
+  isolation: isolate;
+  animation: ts-splash-in 300ms ease-out both;
+}
+
+.dark .ts-splash {
+  --splash-canvas: #161616;
+  --splash-canvas-end: #161616;
+  --splash-card: #1e1e1e;
+  --splash-border: #2c2c2c;
+  --splash-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.04), 0 28px 70px -26px rgb(0 0 0 / 0.65);
+  --splash-title: #f5f5f5;
+  --splash-muted: #a3a3a3;
+  --splash-badge: #242424;
+  --splash-badge-border: #333333;
+  --splash-orbit: #60a5fa;
+  --splash-orbit-track: rgb(59 130 246 / 0.16);
+  --splash-track: #242424;
+  --splash-fill: linear-gradient(90deg, #3b82f6 0%, #2563eb 100%);
+  --splash-bus-glow: rgb(59 130 246 / 0.35);
+  --splash-glow: rgb(37 99 235 / 0.12);
+  --splash-sheen: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgb(255 255 255 / 0.06) 50%,
+    transparent 100%
+  );
+}
+
+.ts-splash::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background: radial-gradient(circle at 50% 44%, var(--splash-glow), transparent 46%);
+}
+
+.ts-splash__card {
+  position: relative;
+  z-index: 1;
+  border: 1px solid var(--splash-border);
+  background: var(--splash-card);
+  box-shadow: var(--splash-shadow);
+  overflow: hidden;
+  will-change: opacity, transform;
+}
+
+.ts-splash__card::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto;
+  height: 1px;
+  background: var(--splash-sheen);
+}
+
+.ts-splash__badge {
+  position: relative;
+  display: grid;
+  width: 56px;
+  height: 56px;
+  margin: 0 auto 14px;
+  place-items: center;
+  border: 1px solid var(--splash-badge-border);
+  border-radius: 18px;
+  background: var(--splash-badge);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.55);
+}
+
+.dark .ts-splash__badge {
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.05);
+}
+
+.ts-splash__logo {
+  position: relative;
+  z-index: 1;
+  display: block;
+  width: 38px;
+  height: 38px;
+  object-fit: contain;
+}
+
+.ts-splash__orbit {
+  position: absolute;
+  inset: -5px;
+  border: 1.5px solid var(--splash-orbit-track);
+  border-top-color: var(--splash-orbit);
+  border-right-color: var(--splash-orbit);
+  border-radius: 22px;
+  animation: ts-splash-orbit 1.6s linear infinite;
+  will-change: transform;
+}
+
+.ts-splash__orbit::after {
+  content: '';
+  position: absolute;
+  top: -3px;
+  left: calc(50% - 3px);
+  width: 6px;
+  height: 6px;
+  border-radius: 9999px;
+  background: var(--splash-orbit);
+  box-shadow: 0 0 0 4px var(--splash-glow);
+}
+
+.ts-splash__title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 0.9375rem;
+  font-weight: 700;
+  line-height: 1.35;
+  letter-spacing: -0.015em;
+}
+
+.ts-splash__message {
+  margin: 0.375rem 0 0;
+  color: var(--splash-muted);
+  font-size: 0.8125rem;
+  line-height: 1.5;
+}
+
+.ts-splash__loader {
+  margin-top: 1.375rem;
+}
+
+.ts-splash__route {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 6px;
+  border-radius: 9999px;
+  background: var(--splash-track);
+  box-shadow: inset 0 1px 2px rgb(15 23 42 / 0.12);
+}
+
+.ts-splash__route-fill {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: var(--splash-fill);
+  transform-origin: left center;
+  animation: ts-splash-route 1.8s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+  will-change: transform, opacity;
+}
+
+.ts-splash__bus {
+  position: absolute;
+  top: 50%;
+  left: 0;
+  z-index: 2;
+  display: block;
+  width: 18px;
+  height: 18px;
+  transform: translate3d(-50%, -50%, 0);
+  filter: drop-shadow(0 2px 5px var(--splash-bus-glow));
+  animation: ts-splash-bus 1.8s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+.ts-splash--leaving {
+  pointer-events: none;
+  animation: ts-splash-out 260ms cubic-bezier(0.4, 0, 0.2, 1) both;
+}
+
+.ts-splash-content,
+.ts-splash-content--enter {
+  animation: ts-splash-content-in 260ms ease-out both;
+}
+
+@keyframes ts-splash-in {
+  from {
+    opacity: 0;
+    transform: scale(0.95);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes ts-splash-out {
+  from {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: translate3d(0, -12px, 0) scale(0.985);
+  }
+}
+
+@keyframes ts-splash-content-in {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 10px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes ts-splash-orbit {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes ts-splash-route {
+  0% {
+    opacity: 0.45;
+    transform: scaleX(0.08);
+  }
+  55% {
+    opacity: 1;
+    transform: scaleX(1);
+  }
+  100% {
+    opacity: 0.25;
+    transform: scaleX(1);
+  }
+}
+
+@keyframes ts-splash-bus {
+  0% {
+    left: -2%;
+    opacity: 0;
+    transform: translate3d(-50%, -50%, 0) scale(0.8);
+  }
+  12% {
+    opacity: 1;
+  }
+  88% {
+    opacity: 1;
+  }
+  100% {
+    left: 102%;
+    opacity: 0;
+    transform: translate3d(-50%, -50%, 0) scale(0.8);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ts-splash,
+  .ts-splash--leaving,
+  .ts-splash-content,
+  .ts-splash-content--enter,
+  .ts-splash__orbit,
+  .ts-splash__route-fill,
+  .ts-splash__bus {
+    animation: none;
+  }
+
+  .ts-splash--leaving {
+    opacity: 0;
+    transform: none;
+  }
+
+  .ts-splash__route-fill {
+    opacity: 1;
+    transform: scaleX(1);
+  }
+
+  .ts-splash__bus {
+    left: 50%;
+    opacity: 1;
+    transform: translate3d(-50%, -50%, 0);
+  }
+}
+
+/* Recharts renders its focus outline on every segment; drop it. */
+.recharts-wrapper:focus,
+.recharts-surface:focus {
+  outline: none;
+}
+
+/* Charts must never push their card wider than the viewport on a phone. */
+.recharts-responsive-container,
+.recharts-wrapper {
+  max-width: 100%;
+  min-width: 0;
+}
+
+/* The login background is now the plain gradient on `.login-shell`.
+   No road, bus, markings, scrim or glass scene layers remain. */

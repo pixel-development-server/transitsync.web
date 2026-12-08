@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 160" role="img" aria-label="Campus shuttle bus">
+  <defs>
+    <linearGradient id="tsBusBody" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#38bdf8"/>
+      <stop offset="0.55" stop-color="#0b6fd1"/>
+      <stop offset="1" stop-color="#0a3d91"/>
+    </linearGradient>
+    <linearGradient id="tsBusGlass" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#e0f2fe"/>
+      <stop offset="1" stop-color="#7dd3fc"/>
+    </linearGradient>
+    <linearGradient id="tsBusStripe" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#f8fafc"/>
+      <stop offset="1" stop-color="#bfdbfe"/>
+    </linearGradient>
+    <filter id="tsBusShadow" x="-20%" y="-40%" width="140%" height="180%">
+      <feDropShadow dx="0" dy="8" stdDeviation="7" flood-color="#0f172a" flood-opacity="0.28"/>
+    </filter>
+  </defs>
+
+  <g filter="url(#tsBusShadow)">
+    <rect x="28" y="34" width="286" height="82" rx="24" fill="url(#tsBusBody)"/>
+    <path d="M48 34h246c12 0 20 8 20 20v10H28V54c0-12 8-20 20-20z" fill="#0b4aa8" opacity="0.55"/>
+    <rect x="46" y="45" width="252" height="28" rx="10" fill="url(#tsBusGlass)"/>
+    <path d="M100 45v28M156 45v28M212 45v28M268 45v28" stroke="#0b4aa8" stroke-width="5" opacity="0.7"/>
+    <rect x="34" y="82" width="274" height="9" rx="4.5" fill="url(#tsBusStripe)" opacity="0.9"/>
+    <rect x="42" y="96" width="34" height="10" rx="5" fill="#fbbf24"/>
+    <rect x="282" y="96" width="34" height="10" rx="5" fill="#fbbf24"/>
+    <path d="M304 62h14c4 0 7 3 7 7v18h-21z" fill="#38bdf8" opacity="0.85"/>
+    <text x="170" y="72" text-anchor="middle" font-family="ui-sans-serif,system-ui,sans-serif" font-size="11" font-weight="700" fill="#0b3d85" opacity="0.8">CAMPUS SHUTTLE</text>
+  </g>
+
+  <g fill="#0f172a">
+    <circle cx="86" cy="116" r="18"/>
+    <circle cx="260" cy="116" r="18"/>
+  </g>
+  <g fill="#cbd5e1">
+    <circle cx="86" cy="116" r="8"/>
+    <circle cx="260" cy="116" r="8"/>
+  </g>
+  <g fill="#94a3b8">
+    <circle cx="86" cy="116" r="3"/>
+    <circle cx="260" cy="116" r="3"/>
+  </g>
+  <path d="M20 120h320" stroke="#1e293b" stroke-width="6" stroke-linecap="round" opacity="0.18"/>
+</svg>
