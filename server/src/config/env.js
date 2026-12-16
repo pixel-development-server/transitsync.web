@@ -81,12 +81,50 @@ if (isProduction && (jwtSecret.length < 32 || jwtSecret.startsWith('change-me'))
 
 const port = toInt(process.env.PORT, 8080);
 
+/**
+ * Split-hosting session cookies.
+ *
+ * `transitsync.me` -> `api.transitsync.me` is same-site but cross-origin. Browsers
+ * send SameSite=None cookies on those requests only when Secure is also set, so
+ * the GitHub Pages build needs both. Local plain-HTTP installs can override with
+ * COOKIE_SAME_SITE=lax and COOKIE_SECURE=false.
+ */
+const rawCookieSameSite = (process.env.COOKIE_SAME_SITE || 'lax').trim().toLowerCase();
+const cookieSameSite = ['lax', 'none', 'strict'].includes(rawCookieSameSite)
+  ? rawCookieSameSite
+  : 'lax';
+const rawCookieSecure = (process.env.COOKIE_SECURE || '').trim().toLowerCase();
+const cookieSecure = rawCookieSecure === 'true'
+  ? true
+  : rawCookieSecure === 'false'
+    ? false
+    : null; // null = preserve the existing req.secure behaviour
+
+/** false makes this process API-only; true keeps the legacy single-origin SPA. */
+const serveClient = String(process.env.SERVE_CLIENT || '').trim().toLowerCase() !== 'false';
+
+/** Origins that may call the API when the SPA is hosted on GitHub Pages. */
+const splitFrontendOrigins = [
+  'https://transitsync.me',
+  'https://www.transitsync.me',
+  'http://localhost:3000',
+  'http://localhost:5173',
+  'http://127.0.0.1:5173',
+];
+
 export const config = {
   nodeEnv,
   isProduction,
   isTest,
   port,
   host: process.env.HOST || '0.0.0.0',
+  serveClient,
+
+  session: {
+    cookieSameSite,
+    // null means "mark Secure only when this request arrived over HTTPS".
+    cookieSecure,
+  },
 
   paths: {
     serverRoot: SERVER_ROOT,
@@ -231,6 +269,7 @@ export const config = {
     ...new Set([
       `http://localhost:${port}`,
       `http://127.0.0.1:${port}`,
+      ...splitFrontendOrigins,
       ...(process.env.CORS_ORIGINS || '')
         .split(',')
         .map((origin) => origin.trim())

@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>TransitSync</title>
+    <!--
+      GitHub Pages SPA fallback. Pages serves this file for unknown paths; store
+      the originally requested URL and return to /, where index.html restores it
+      with history.replaceState before React Router reads location.
+    -->
+    <script type="text/javascript">
+      (function () {
+        try {
+          var target = location.pathname + location.search + location.hash;
+          sessionStorage.setItem('transitsync.redirect', target);
+        } catch (_) {
+          /* private mode: deep link still loads the app root */
+        }
+        location.replace('/');
+      })();
+    </script>
+  </head>
+  <body>
+    <noscript>Enable JavaScript to open TransitSync.</noscript>
+  </body>
+</html>

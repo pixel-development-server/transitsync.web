@@ -2,6 +2,26 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
+    <!--
+      GitHub Pages 404.html SPA fallback: restore the deep link that 404.html
+      captured before React Router mounts. Runs on every normal load too; it is
+      a no-op unless a redirect was stored.
+    -->
+    <script type="text/javascript">
+      (function () {
+        try {
+          var target = sessionStorage.getItem('transitsync.redirect');
+          if (target) {
+            sessionStorage.removeItem('transitsync.redirect');
+            if (target !== location.pathname + location.search + location.hash) {
+              history.replaceState(null, '', target);
+            }
+          }
+        } catch (_) {
+          /* private mode: ignore */
+        }
+      })();
+    </script>
     <link rel="icon" type="image/svg+xml" href="__FAVICON__" />
     <link rel="icon" type="image/x-icon" href="__FAVICON_ICO__" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />

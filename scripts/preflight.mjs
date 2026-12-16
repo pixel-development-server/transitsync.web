@@ -32,6 +32,8 @@ export const paths = {
   serverEntry: path.join(root, 'server', 'src', 'index.js'),
   serverEnv: path.join(root, 'server', '.env'),
   clientIndexSource: path.join(root, 'client', 'index.html'),
+  cnameSource: path.join(root, 'client', 'public', 'CNAME'),
+  spa404Source: path.join(root, 'client', 'public', '404.html'),
   titleGuardSource: path.join(root, 'client', 'public', 'title-guard.js'),
   themeSource: path.join(root, 'client', 'public', 'theme.js'),
   libThemeSource: path.join(root, 'client', 'src', 'lib', 'theme.js'),
@@ -52,6 +54,8 @@ export const paths = {
   publicRedirects: path.join(root, 'client', 'public', '_redirects'),
   distDir: path.join(root, 'client', 'dist'),
   distIndex: path.join(root, 'client', 'dist', 'index.html'),
+  distCname: path.join(root, 'client', 'dist', 'CNAME'),
+  dist404: path.join(root, 'client', 'dist', '404.html'),
   distTitleGuard: path.join(root, 'client', 'dist', 'title-guard.js'),
   caddyfile: path.join(root, 'Caddyfile'),
   workerSource: path.join(root, 'deploy', 'cloudflare', 'failover-worker.js'),
@@ -262,6 +266,16 @@ export function runStaticPreflight(log) {
 
   // 4. Built frontend entry document -----------------------------------------
   add('built client/dist/index.html', nonEmpty(paths.distIndex), paths.distIndex);
+
+  // GitHub Pages needs both files inside client/dist on every clean rebuild.
+  let cnameText = '';
+  try { cnameText = readFileSync(paths.distCname, 'utf8').trim(); } catch { cnameText = ''; }
+  add('GitHub Pages CNAME present in source and build',
+    nonEmpty(paths.cnameSource) && cnameText === 'transitsync.me',
+    paths.distCname);
+  add('GitHub Pages SPA 404 fallback present in source and build',
+    nonEmpty(paths.spa404Source) && nonEmpty(paths.dist404),
+    paths.dist404);
 
   let html = '';
   if (existsSync(paths.distIndex)) {
@@ -592,16 +606,16 @@ export function runStaticPreflight(log) {
   add('web manifest uses local replaceable icon', manifestText.includes('/assets/logo-mark')
     && !manifestText.includes('__WEB_MANIFEST_ICON__'), webManifest);
 
-  add('no stale 404.html SPA fallback', !existsSync(path.join(paths.distDir, '404.html')),
-    path.join(paths.distDir, '404.html'));
-
   // 6. Reverse proxy + tunnel -------------------------------------------------
   add('Caddy binary', nonEmpty(settings.caddy), settings.caddy);
 
   let caddyText = '';
   try { caddyText = readFileSync(paths.caddyfile, 'utf8'); } catch { caddyText = ''; }
-  add('Caddy serves local fonts without caching',
-    caddyText.includes('/assets/fonts/*'), paths.caddyfile);
+  add('Caddy is an API-only reverse proxy',
+    caddyText.includes('handle /api/*')
+      && caddyText.includes('reverse_proxy 127.0.0.1:3100')
+      && !caddyText.includes('file_server'),
+    paths.caddyfile);
 
   const tunnelNeedsCheck = !settings.localOnly;
   if (tunnelNeedsCheck) {
@@ -612,15 +626,17 @@ export function runStaticPreflight(log) {
     if (existsSync(settings.tunnelConfig)) {
       try { ingress = readFileSync(settings.tunnelConfig, 'utf8'); } catch { ingress = ''; }
     }
-    add('tunnel publishes transitsync.me to the local origin',
-      /hostname:\s*transitsync\.me/.test(ingress)
+    add('tunnel publishes api.transitsync.me to the API-only origin',
+      /hostname:\s*(?:api\.)?transitsync\.me/.test(ingress)
         && /service:\s*http:\/\/127\.0\.0\.1:8080/.test(ingress),
-      'ingress hostname transitsync.me -> 127.0.0.1:8080');
+      'ingress hostname api.transitsync.me -> 127.0.0.1:8080');
   } else {
     add('public tunnel (skipped: local-only mode)', true, 'TRANSITSYNC_LOCAL_ONLY=1');
   }
 
-  // 7. No Git-hosted fallback may remain in any ACTIVE routing config --------
+  // 7. No legacy edge fallback may remain in any ACTIVE routing config -------
+  // GitHub Pages is now the intended frontend host; only the old Worker-style
+  // fallback markers are forbidden here.
   const routingFiles = [
     paths.caddyfile,
     paths.workerSource,
@@ -632,11 +648,11 @@ export function runStaticPreflight(log) {
   for (const file of routingFiles) {
     if (!existsSync(file)) continue;
     const text = readFileSync(file, 'utf8');
-    const found = text.match(/github\.io|pages\.github|GITHUB_PAGES|FALLBACK_ORIGIN/gi);
+    const found = text.match(/FALLBACK_ORIGIN|fallback\.transitsync\.me/gi);
     if (found) gitRefs.push(`${path.basename(file)}: ${[...new Set(found)].join(', ')}`);
   }
-  add('no GitHub Pages / Git fallback in active routing config', gitRefs.length === 0,
-    gitRefs.length ? gitRefs.join(' | ') : 'primary origin only');
+  add('no legacy Worker fallback in active routing config', gitRefs.length === 0,
+    gitRefs.length ? gitRefs.join(' | ') : 'no fallback origin configured');
 
   const failures = checks.filter((c) => !c.ok);
   return { ok: failures.length === 0, checks, failures };

@@ -1,46 +1,42 @@
 # ---------------------------------------------------------------------------
-# TransitSync — Caddy v2 reverse proxy + static SPA server (local homelab)
+# TransitSync — Caddy v2 API-only reverse proxy with automatic HTTPS
 #
-#   Validate: caddy validate --config Caddyfile
-#   Run     : caddy run --config Caddyfile            (foreground)
-#   Service : caddy start --config Caddyfile          (background)
-#   Reload  : caddy reload --config Caddyfile         (after a rebuild)
+#   Use this when api.transitsync.me has a public A/AAAA record and ports 80/443
+#   are forwarded to this host. Caddy terminates TLS and proxies only /api/* to
+#   the Express backend. GitHub Pages serves transitsync.me / www.
 #
-# Caddy terminates TLS on :443, serves the built SPA from client/dist, and
-# reverse-proxies the API to the local PM2 process. Nothing here leaves the
-# local machine: no CDN, no external build, no webhook.
+#   Validate: caddy validate --config Caddyfile.direct
+#   Run     : caddy run --config Caddyfile.direct
+#   Reload  : caddy reload --config Caddyfile.direct
 # ---------------------------------------------------------------------------
 
-transitsync.me {
-	# Automatic HTTPS uses Let's Encrypt (ACME) by default, which needs public
-	# DNS for transitsync.me and inbound :80/:443. For a fully offline homelab
-	# (local hosts-file DNS, no internet), comment nothing out — just uncomment
-	# the next line to issue a certificate from Caddy's own local CA instead:
-	#
-	#	tls internal
-
+api.transitsync.me {
 	# --- API + Server-Sent Events -------------------------------------------
-	# A single `handle` owns everything under /api. SSE lives at /api/stream and
-	# streams straight through the proxy.
 	handle /api/* {
-		reverse_proxy localhost:3000
+		reverse_proxy 127.0.0.1:3100 {
+			header_up Host {host}
+			header_up X-Real-IP {remote_host}
+			# Caddy passes X-Forwarded-For/Host/Proto by default on HTTPS sites.
+			flush_interval -1
+		}
 	}
 
 	# --- Reserved WebSocket namespace ---------------------------------------
 	handle /socket.io/* {
-		reverse_proxy localhost:3000
+		reverse_proxy 127.0.0.1:3100 {
+			header_up Host {host}
+			header_up X-Real-IP {remote_host}
+			# Caddy passes X-Forwarded-For/Host/Proto by default on HTTPS sites.
+			flush_interval -1
+		}
 	}
 
-	# --- Built SPA + client-side routing fallback ---------------------------
-	# `handle` blocks are mutually exclusive and evaluated in order, so the
-	# catch-all below only sees non-API traffic. Keep `try_files` *inside* this
-	# block: at the site root it would rewrite /api/* to /index.html before the
-	# proxy runs. gzip is scoped here too so it never buffers the SSE stream
-	# (Express already compresses the API and excludes the stream itself).
+	# --- No static frontend here --------------------------------------------
 	handle {
-		root * C:/SYP/client/dist
-		encode gzip
-		try_files {path} {path}/ /index.html
-		file_server
+		header {
+			Cache-Control "no-store"
+			X-Content-Type-Options "nosniff"
+		}
+		respond "TransitSync API origin only. Frontend: https://transitsync.me" 404
 	}
 }

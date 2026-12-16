@@ -318,15 +318,17 @@ async function createSession(db, user, req, { remember = false, deviceFingerprin
 }
 
 function setAuthCookie(req, res, token, expiresAt) {
+  // Split hosting needs SameSite=None; Secure so the cookie is sent from the
+  // GitHub Pages frontend to api.transitsync.me. A null override keeps the old
+  // "Secure only when TLS was used" behaviour for local plain-HTTP installs.
+  const secure = config.session.cookieSecure === null
+    ? req.secure
+    : config.session.cookieSecure;
+
   res.cookie(config.jwt.cookieName, token, {
     httpOnly: true,
-    sameSite: 'lax',
-    // Mark the cookie `Secure` only when this request actually arrived over TLS,
-    // instead of keying it off NODE_ENV. An internal console reached over plain
-    // HTTP (a LAN address or a Tailscale machine name) would otherwise have its
-    // session cookie silently dropped by the browser and sign-in would loop.
-    // Behind an HTTPS reverse proxy, `trust proxy` makes req.secure true.
-    secure: req.secure,
+    sameSite: config.session.cookieSameSite,
+    secure,
     expires: new Date(expiresAt),
     path: '/',
   });
@@ -1832,7 +1834,14 @@ router.post(
       await db.run("UPDATE login_sessions SET revoked_at = NOW(), revoked_reason = 'user_logout' WHERE id = ?", req.sessionId);
     }
     recordAudit({ userId: req.user.id, actorEmail: req.user.email, action: 'auth.logout', ip: clientIp(req) });
-    res.clearCookie(config.jwt.cookieName, { path: '/', sameSite: 'lax', secure: req.secure });
+    const clearSecure = config.session.cookieSecure === null
+      ? req.secure
+      : config.session.cookieSecure;
+    res.clearCookie(config.jwt.cookieName, {
+      path: '/',
+      sameSite: config.session.cookieSameSite,
+      secure: clearSecure,
+    });
     res.json({ success: true, data: { message: 'Signed out.' } });
   }),
 );

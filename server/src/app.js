@@ -107,14 +107,24 @@ export function createApp() {
    * changing PORT, sitting behind a reverse proxy, or opening the console via
    * 127.0.0.1 instead of localhost can never lock the app out of itself.
    */
+  const corsOptions = {
+    origin: true,
+    credentials: true,
+    methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
+    allowedHeaders: ['Content-Type', 'Authorization', 'X-Requested-With', 'X-Relay-Token'],
+    exposedHeaders: ['Content-Disposition'],
+    maxAge: 600,
+    optionsSuccessStatus: 204,
+  };
+
   app.use(
     cors((req, callback) => {
       const origin = req.headers.origin;
 
       // No Origin at all: curl, Postman, server-to-server, same-origin GETs.
-      if (!origin) return callback(null, { origin: true, credentials: true });
+      if (!origin) return callback(null, corsOptions);
       if (config.corsOrigins.includes(origin) || isSelfOrigin(req, origin)) {
-        return callback(null, { origin: true, credentials: true });
+        return callback(null, { ...corsOptions, origin: true });
       }
 
       return callback(new Error(`Origin ${origin} is not permitted by CORS policy.`));
@@ -176,9 +186,22 @@ export function createApp() {
   app.use('/api', notFoundHandler);
 
   // -------------------------------------------------------------------------
-  // Static SPA
+  // Frontend: API-only in split hosting, legacy single-origin SPA otherwise
   // -------------------------------------------------------------------------
-  mountClient(app);
+  if (config.serveClient) {
+    mountClient(app);
+  } else {
+    app.get('*', (req, res, next) => {
+      if (req.path.startsWith('/api/')) return next();
+      return res.status(404).json({
+        success: false,
+        error: {
+          code: 'API_ONLY_ORIGIN',
+          message: 'This origin serves the TransitSync API only. Frontend: https://transitsync.me',
+        },
+      });
+    });
+  }
 
   app.use(errorHandler);
   return app;
