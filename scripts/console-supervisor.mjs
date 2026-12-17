@@ -42,7 +42,7 @@ import { createWriteStream, mkdirSync, existsSync, writeFileSync, rmSync } from 
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { runStaticPreflight, probeHealth, settings } from './preflight.mjs';
+import { runStaticPreflight, probeHealth, settings, serverServesClient } from './preflight.mjs';
 import { reloadLiveAssets } from './full-check.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -72,10 +72,13 @@ const log = createWriteStream(logPath, { flags: SERVICE_MODE ? 'a' : 'w' });
 const stamp = () => new Date().toISOString();
 const banner = (s) => `\n${'='.repeat(64)}\n  ${s}\n${'='.repeat(64)}\n`;
 
-// Fan a child's bytes to BOTH stdout and the log, prefixing each line so the
-// source is obvious. A per-stream remainder buffer keeps half-lines intact.
+// Fan a child's bytes to the log (and optionally to the console), prefixing
+// each line so the source is obvious. A per-stream remainder buffer keeps
+// half-lines intact. Backend-only mode shows only API logs in the console.
+const BACKEND_ONLY = !process.argv.includes('--all-logs');
 function makePump(label, onLine) {
   let pending = '';
+  const showInConsole = !BACKEND_ONLY || label.trim() === 'api';
   return (buf) => {
     pending += buf.toString('utf8');
     let nl;
@@ -83,16 +86,18 @@ function makePump(label, onLine) {
       const line = pending.slice(0, nl).replace(/\r$/, '');
       pending = pending.slice(nl + 1);
       const out = `${label} | ${line}\n`;
-      process.stdout.write(out);
+      if (showInConsole) process.stdout.write(out);
       log.write(out);
       if (onLine) onLine(line);
     }
   };
 }
 
-function say(text) {
-  process.stdout.write(text);
-  log.write(text);
+function say(text, opts = {}) {
+  const consoleOnly = opts.consoleOnly === true;
+  const logOnly = opts.logOnly === true;
+  if (!logOnly) process.stdout.write(text);
+  if (!consoleOnly) log.write(text);
 }
 
 function writeStamp() {
@@ -293,6 +298,10 @@ function handleChildLoss(label, command, args, cwd, onLine, reason) {
 // Boot sequence — every stage is a gate.
 // ============================================================================
 say(`[${stamp()}] ==== ${SERVICE_MODE ? 'web service' : 'console'} session start ====\n`);
+if (BACKEND_ONLY) {
+  say(`[${stamp()}] console filter: backend API logs only (caddy/tunnel hidden; full log: ${logPath})\n`, { consoleOnly: true });
+  say(`[${stamp()}] console filter: backend API logs only\n`, { logOnly: true });
+}
 // Mark the service as owning the stack so the desktop launcher attaches as a
 // viewer instead of trying to grab the same ports. Cleared on any exit path.
 writeStamp();
@@ -322,18 +331,27 @@ if (!preflight.ok) {
     if (!proxyReady) {
       stop(4, 'PROXY GATE FAILED — public site BLOCKED');
     } else {
-      // --- Gate 2.5: load every asset again from this fresh build ------------
-      // Every asset is fetched with a unique cache-buster and byte-compared to
-      // the current source file. A failure keeps the public site OFFLINE.
-      const assetReload = await reloadLiveAssets(
-        `http://127.0.0.1:${PROXY_PORT}`,
-        (line) => say(`${line}\n`),
-      );
-      if (!assetReload.ok) {
-        stop(5, 'ASSET RELOAD GATE FAILED — public site BLOCKED');
+      // --- Gate 2.5: local SPA asset reload (legacy local-hosted mode only) ---
+      // In split hosting the frontend is on GitHub Pages and Caddy is API-only,
+      // so local dist asset byte-compare is intentionally skipped.
+      const serveClient = serverServesClient();
+      let assetGateOk = true;
+      if (serveClient) {
+        const assetReload = await reloadLiveAssets(
+          `http://127.0.0.1:${PROXY_PORT}`,
+          (line) => say(`${line}\n`),
+        );
+        assetGateOk = assetReload.ok;
+        if (!assetReload.ok) {
+          stop(5, 'ASSET RELOAD GATE FAILED ? public site BLOCKED');
+        } else {
+          say(`[${stamp()}] asset reload PASSED (${assetReload.loaded}/${assetReload.checked}).\n`);
+        }
       } else {
-        say(`[${stamp()}] asset reload PASSED (${assetReload.loaded}/${assetReload.checked}).\n`);
+        say(`[${stamp()}] asset reload SKIPPED (SERVE_CLIENT=false; frontend is hosted on GitHub Pages at https://transitsync.me).\n`);
+      }
 
+      if (assetGateOk) {
         // --- Gate 3: public tunnel (last) -------------------------------------
         // Stop any standalone connector so this console is the only one attached.
         const svc = spawn('powershell', ['-NoProfile', '-Command',
@@ -341,8 +359,11 @@ if (!preflight.ok) {
         { windowsHide: true });
         svc.on('error', () => {});
         startTunnel();
-        say(`[${stamp()}] panel is LIVE on 127.0.0.1:${PROXY_PORT} `
-          + `(${settings.localOnly ? 'local only' : 'public: transitsync.me'})\n`);
+        say(`[${stamp()}] backend is LIVE on 127.0.0.1:${PROXY_PORT} `
+          + `(${settings.localOnly ? 'local only, no tunnel' : 'public API: https://api.transitsync.me'}; frontend: https://transitsync.me)\n`);
+        if (BACKEND_ONLY) {
+          say(`[${stamp()}] showing backend API logs only below (caddy/tunnel still running; full log: ${logPath})\n`, { consoleOnly: true });
+        }
       }
     }
   }

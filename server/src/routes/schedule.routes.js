@@ -18,6 +18,7 @@ import {
 import {
   autoGenerateUpcomingRuns,
   computeRunStatus,
+  ensureDoubleShiftTemplates,
   generateRunsForDate,
   nptToday,
   syncRunStatuses,
@@ -57,16 +58,33 @@ router.get('/runs', requirePermission('fleet:read'), validate(scheduleRunQuerySc
   const { date, from, to, routeId, status, shiftKey } = req.query;
   const clauses = [];
   const params = [];
-  const scope = await operationalTenantScope(db, req.user, req.query, 'rr');
-  clauses.push(scope.clause); params.push(...scope.params);
-  if (date) { clauses.push('rr.service_date = ?'); params.push(date); }
-  if (from) { clauses.push('rr.service_date >= ?'); params.push(from); }
-  if (to) { clauses.push('rr.service_date <= ?'); params.push(to); }
+  // Scope by route tenant as the source of truth; older/global rows may have NULL rr.tenant_id.
+  const scope = await operationalTenantScope(db, req.user, req.query, 'r');
+  const actorLevel = Number(req.user?.role_level ?? req.user?.roleLevel ?? 0);
+  const isPlatform = actorLevel >= 200;
+  if (isPlatform) {
+    // Platform principal: optional campus drill-down. No tenant selected => show all campuses (platform view).
+    if (req.query.tenantId) { clauses.push('(r.tenant_id = ? OR rr.tenant_id = ?)'); params.push(req.query.tenantId, req.query.tenantId); }
+  } else {
+    // Campus principal: own-tenant routes/runs, plus legacy global (NULL-tenant) rows only when this campus
+    // is the only active institution (single-tenant deployment safety). Never expose other campuses.
+    const campusCount = (await db.get("SELECT COUNT(*) AS c FROM institutions WHERE status <> 'INACTIVE'"))?.c ?? 0;
+    if (Number(campusCount) <= 1) {
+      clauses.push(`((rr.tenant_id <=> ?) OR (r.tenant_id <=> ?) OR ((rr.tenant_id IS NULL AND r.tenant_id IS NULL)))`);
+      params.push(req.user.tenant_id ?? null, req.user.tenant_id ?? null);
+    } else {
+      clauses.push(`((rr.tenant_id <=> ?) OR (r.tenant_id <=> ?))`);
+      params.push(req.user.tenant_id ?? null, req.user.tenant_id ?? null);
+    }
+  }
+  if (date) { clauses.push('DATE(rr.service_date) = ?'); params.push(date); }
+  if (from) { clauses.push('DATE(rr.service_date) >= ?'); params.push(from); }
+  if (to) { clauses.push('DATE(rr.service_date) <= ?'); params.push(to); }
   if (routeId) { clauses.push('rr.route_id = ?'); params.push(Number(routeId)); }
   if (shiftKey && shiftKey !== 'all') { clauses.push('rr.shift_key = ?'); params.push(shiftKey); }
   const where = clauses.length ? `WHERE ${clauses.join(' AND ')}` : '';
   const rows = await db.all(
-    `SELECT rr.*, r.code AS route_code, r.name AS route_name, b.code AS bus_code, b.name AS bus_name
+    `SELECT rr.*, r.code AS route_code, r.name AS route_name, r.tenant_id AS route_tenant_id, b.code AS bus_code, b.name AS bus_name
        FROM route_runs rr
        JOIN routes r ON r.id = rr.route_id
        LEFT JOIN buses b ON b.id = rr.bus_id
@@ -74,18 +92,55 @@ router.get('/runs', requirePermission('fleet:read'), validate(scheduleRunQuerySc
       ORDER BY rr.service_date DESC, rr.pickup_time ASC, r.code ASC`,
     ...params,
   );
-  // sync statuses lazily in response (non-persistent quick compute) and optionally persist when changed
   const shaped = rows.map(shapeRun).filter((r) => (status && status !== 'all' ? r.status === status : true));
-  res.json({ success: true, data: { runs: shaped } });
+  res.json({ success: true, data: { runs: shaped, date: date || null } });
 }));
 
 router.post('/runs/generate', requirePermission('fleet:edit'), validate(generateRunsSchema), asyncHandler(async (req, res) => {
   const db = getDb();
-  const tenantId = await resolveOperationalTenant(db, req.user, req.body || {});
-  const date = req.body?.date || nptToday();
+  const requestedTenantId = req.body?.tenantId ?? null;
+  const actorLevel = Number(req.user?.role_level ?? req.user?.roleLevel ?? 0);
+  const isPlatform = actorLevel >= 200;
+  const tenantId = isPlatform
+    ? (requestedTenantId ? await resolveOperationalTenant(db, req.user, req.body || {}) : null)
+    : await resolveOperationalTenant(db, req.user, req.body || {});
+  const date = String(req.body?.date || nptToday()).slice(0, 10);
+
+  // Ensure templates/routes exist before generation (idempotent). Without this, a fresh DB or a missed
+  // startup reconciliation would generate 0 runs and silently look "successful".
+  await ensureDoubleShiftTemplates(db, { tenantId: tenantId ?? null });
+
   const result = await generateRunsForDate(db, date, { tenantId });
-  recordAudit(fromRequest(req, 'schedule.generate_runs', { entity: 'route_run', detail: { date, tenantId, result } }));
-  res.json({ success: true, data: result });
+
+  // Return the actual persisted rows for this date/scope so the UI can confirm persistence immediately.
+  const clauses = ['DATE(rr.service_date) = ?'];
+  const params = [date];
+  if (isPlatform) {
+    if (requestedTenantId) {
+      const scope = await operationalTenantScope(db, req.user, { tenantId: requestedTenantId }, 'r');
+      clauses.push('(r.tenant_id = ? OR rr.tenant_id = ?)');
+      params.push(requestedTenantId, requestedTenantId);
+    }
+    // no tenant selected => platform-wide view for that date
+  } else {
+    const campusCount = (await db.get("SELECT COUNT(*) AS c FROM institutions WHERE status <> 'INACTIVE'"))?.c ?? 0;
+    if (Number(campusCount) <= 1) {
+      clauses.push(`((rr.tenant_id <=> ?) OR (r.tenant_id <=> ?) OR ((rr.tenant_id IS NULL AND r.tenant_id IS NULL)))`);
+      params.push(req.user.tenant_id ?? null, req.user.tenant_id ?? null);
+    } else {
+      clauses.push(`((rr.tenant_id <=> ?) OR (r.tenant_id <=> ?))`);
+      params.push(req.user.tenant_id ?? null, req.user.tenant_id ?? null);
+    }
+  }
+  const rows = await db.all(
+    `SELECT rr.*, r.code AS route_code, r.name AS route_name, r.tenant_id AS route_tenant_id, b.code AS bus_code, b.name AS bus_name
+       FROM route_runs rr JOIN routes r ON r.id=rr.route_id LEFT JOIN buses b ON b.id=rr.bus_id
+      WHERE ${clauses.join(' AND ')}
+      ORDER BY rr.pickup_time ASC, r.code ASC`,
+    ...params,
+  );
+  recordAudit(fromRequest(req, 'schedule.generate_runs', { entity: 'route_run', detail: { date, tenantId: tenantId ?? requestedTenantId ?? null, result } }));
+  res.json({ success: true, data: { ...result, date, runs: rows.map(shapeRun) } });
 }));
 
 router.post('/runs/auto-generate', requirePermission('fleet:edit'), asyncHandler(async (req, res) => {
@@ -98,22 +153,64 @@ router.post('/runs/auto-generate', requirePermission('fleet:edit'), asyncHandler
 router.patch('/runs/:id/assign-bus', requirePermission('fleet:edit'), validate(idSchema, 'params'), validate(assignRunBusSchema), asyncHandler(async (req, res) => {
   const db = getDb();
   const id = Number(req.params.id);
-  const run = await db.get('SELECT rr.*, r.tenant_id AS route_tenant_id FROM route_runs rr JOIN routes r ON r.id=rr.route_id WHERE rr.id=?', id);
+  const run = await db.get(
+    `SELECT rr.*, r.tenant_id AS route_tenant_id, r.code AS route_code, r.name AS route_name
+       FROM route_runs rr
+       JOIN routes r ON r.id = rr.route_id
+      WHERE rr.id = ?`,
+    id,
+  );
   if (!run) throw notFound('Route run');
-  assertCampusRowVisible(req.user, { tenant_id: run.tenant_id ?? run.route_tenant_id }, 'Route run');
+
+  const actorLevel = Number(req.user?.role_level ?? req.user?.roleLevel ?? 0);
+  const isPlatform = actorLevel >= 200;
+  const effectiveTenant = run.tenant_id ?? run.route_tenant_id ?? null;
+  if (!isPlatform) {
+    // Campus principal can access own-tenant run, or legacy global run when single-institution deployment.
+    const actorTenant = req.user.tenant_id ?? null;
+    const campusCount = (await db.get("SELECT COUNT(*) AS c FROM institutions WHERE status <> 'INACTIVE'"))?.c ?? 0;
+    const allowed = (effectiveTenant === actorTenant) || (effectiveTenant == null && Number(campusCount) <= 1);
+    if (!allowed) throw notFound('Route run');
+  } else if (req.body?.tenantId) {
+    // Optional platform scope hint; if provided it must match.
+    if (effectiveTenant && req.body.tenantId !== effectiveTenant) throw notFound('Route run');
+  }
+
   const busId = req.body.busId ?? null;
   if (busId != null) {
-    const bus = await db.get('SELECT id, tenant_id, status FROM buses WHERE id=?', busId);
+    const bus = await db.get('SELECT id, tenant_id, status, code FROM buses WHERE id=?', busId);
     if (!bus) throw notFound('Bus');
-    assertCampusRowVisible(req.user, bus, 'Bus');
+    if (!isPlatform) {
+      const actorTenant = req.user.tenant_id ?? null;
+      const busTenant = bus.tenant_id ?? null;
+      const campusCount = (await db.get("SELECT COUNT(*) AS c FROM institutions WHERE status <> 'INACTIVE'"))?.c ?? 0;
+      const busAllowed = (busTenant === actorTenant) || (busTenant == null && Number(campusCount) <= 1);
+      if (!busAllowed) throw notFound('Bus');
+    } else if (effectiveTenant && bus.tenant_id && bus.tenant_id !== effectiveTenant) {
+      throw badRequest('Selected bus belongs to a different college.');
+    }
     if (bus.status !== 'ACTIVE') throw badRequest('Only active buses can be allocated.');
   }
-  await db.run('UPDATE route_runs SET bus_id=?, updated_at=NOW() WHERE id=?', busId, id);
-  recordAudit(fromRequest(req, 'schedule.assign_bus', { entity: 'route_run', entityId: id, detail: { busId } }));
-  const row = await db.get(`SELECT rr.*, r.code AS route_code, r.name AS route_name, b.code AS bus_code, b.name AS bus_name
-    FROM route_runs rr JOIN routes r ON r.id=rr.route_id LEFT JOIN buses b ON b.id=rr.bus_id WHERE rr.id=?`, id);
+
+  // Persist assignment; also heal legacy NULL run tenant to the route/campus tenant.
+  await db.run(
+    `UPDATE route_runs
+        SET bus_id=?, tenant_id=COALESCE(tenant_id, ?), updated_at=NOW()
+      WHERE id=?`,
+    busId, effectiveTenant, id,
+  );
+
+  recordAudit(fromRequest(req, 'schedule.assign_bus', { entity: 'route_run', entityId: id, detail: { busId, serviceDate: String(run.service_date).slice(0,10), routeCode: run.route_code } }));
+  const row = await db.get(
+    `SELECT rr.*, r.code AS route_code, r.name AS route_name, r.tenant_id AS route_tenant_id, b.code AS bus_code, b.name AS bus_name
+       FROM route_runs rr
+       JOIN routes r ON r.id=rr.route_id
+       LEFT JOIN buses b ON b.id=rr.bus_id
+      WHERE rr.id=?`,
+    id,
+  );
   const shaped = shapeRun(row);
-  hub.broadcast('fleet', 'route_run_updated', { action: 'assigned', run: shaped }, row.tenant_id ?? null);
+  hub.broadcast('fleet', 'route_run_updated', { action: 'assigned', run: shaped }, shaped.tenantId ?? null);
   res.json({ success: true, data: { run: shaped } });
 }));
 

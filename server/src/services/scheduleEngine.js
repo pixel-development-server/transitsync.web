@@ -271,42 +271,63 @@ async function findOverride(db, { tenantId, routeId, shiftKey, serviceDate }) {
 
 export async function generateRunsForDate(db = getDb(), serviceDate, { tenantId = null, actorId = null } = {}) {
   if (!isOperatingDate(serviceDate)) return { serviceDate, created: 0, updated: 0, skipped: 'non-operating-day' };
+
+  const normalizedDate = String(serviceDate).slice(0, 10);
+  const params = [];
+  let tenantClause = '';
+  if (tenantId) {
+    tenantClause = `AND (r.tenant_id <=> ? OR t.tenant_id <=> ? OR (r.tenant_id IS NULL AND t.tenant_id IS NULL))`;
+    params.push(tenantId, tenantId);
+  }
+
   const templates = await db.all(
     `SELECT t.*, r.tenant_id AS route_tenant_id, r.is_active AS route_active
        FROM route_shift_templates t
        JOIN routes r ON r.id = t.route_id
-      WHERE t.is_active = 1 AND r.is_active = 1
-        AND (? IS NULL OR t.tenant_id <=> ? OR r.tenant_id <=> ? OR (t.tenant_id IS NULL AND r.tenant_id IS NULL))`,
-    tenantId, tenantId, tenantId,
+      WHERE t.is_active = 1 AND r.is_active = 1 ${tenantClause}
+      ORDER BY r.code ASC, t.shift_key ASC`,
+    ...params,
   );
+
   let created = 0; let updated = 0;
   for (const t of templates) {
-    if (!templateOperatesOn(t, serviceDate)) continue;
-    const effectiveTenant = t.tenant_id ?? t.route_tenant_id ?? tenantId ?? null;
-    if (tenantId && effectiveTenant !== tenantId) continue;
-    const override = await findOverride(db, { tenantId: effectiveTenant, routeId: t.route_id, shiftKey: t.shift_key, serviceDate });
+    if (!templateOperatesOn(t, normalizedDate)) continue;
+    // Canonical tenant comes from the route (source of truth for campus isolation).
+    const effectiveTenant = t.route_tenant_id ?? t.tenant_id ?? tenantId ?? null;
+    if (tenantId && effectiveTenant && effectiveTenant !== tenantId) continue;
+
+    const override = await findOverride(db, { tenantId: effectiveTenant, routeId: t.route_id, shiftKey: t.shift_key, serviceDate: normalizedDate });
     const pickupTime = normalizeTime(override?.pickup_time) || normalizeTime(t.pickup_time);
     const dropTime = normalizeTime(override?.drop_time) || normalizeTime(t.drop_time) || SHIFT_DEFAULTS[t.shift_key]?.defaultDrop;
     if (!pickupTime || !dropTime) continue;
-    const status = computeRunStatus({ serviceDate, pickupTime, dropTime });
-    const existing = await db.get('SELECT id, bus_id FROM route_runs WHERE route_id = ? AND shift_key = ? AND service_date = ?', t.route_id, t.shift_key, serviceDate);
+
+    const status = computeRunStatus({ serviceDate: normalizedDate, pickupTime, dropTime });
+    const existing = await db.get(
+      `SELECT id, bus_id, tenant_id FROM route_runs
+        WHERE route_id = ? AND shift_key = ? AND DATE(service_date) = ?
+        ORDER BY id DESC LIMIT 1`,
+      t.route_id, t.shift_key, normalizedDate,
+    );
+
     if (existing) {
       await db.run(
-        `UPDATE route_runs SET pickup_time=?, drop_time=?, status=?, source=?, override_id=?, tenant_id=?, updated_at=NOW()
+        `UPDATE route_runs
+            SET tenant_id=COALESCE(?, tenant_id), pickup_time=?, drop_time=?, status=?, source=?, override_id=?, updated_at=NOW()
           WHERE id=?`,
-        pickupTime, dropTime, status, override ? 'OVERRIDE' : 'AUTO', override?.id ?? null, effectiveTenant, existing.id,
+        effectiveTenant ?? existing.tenant_id ?? null, pickupTime, dropTime, status, override ? 'OVERRIDE' : 'AUTO', override?.id ?? null, existing.id,
       );
       updated += 1;
     } else {
       await db.run(
-        `INSERT INTO route_runs (tenant_id, route_id, bus_id, shift_key, service_date, pickup_time, drop_time, status, source, override_id, notes, generated_at, created_at, updated_at)
+        `INSERT INTO route_runs
+          (tenant_id, route_id, bus_id, shift_key, service_date, pickup_time, drop_time, status, source, override_id, notes, generated_at, created_at, updated_at)
          VALUES (?, ?, NULL, ?, ?, ?, ?, ?, ?, ?, NULL, NOW(), NOW(), NOW())`,
-        effectiveTenant, t.route_id, t.shift_key, serviceDate, pickupTime, dropTime, status, override ? 'OVERRIDE' : 'AUTO', override?.id ?? null,
+        effectiveTenant, t.route_id, t.shift_key, normalizedDate, pickupTime, dropTime, status, override ? 'OVERRIDE' : 'AUTO', override?.id ?? null,
       );
       created += 1;
     }
   }
-  return { serviceDate, created, updated };
+  return { serviceDate: normalizedDate, created, updated, total: created + updated };
 }
 
 export async function syncRunStatuses(db = getDb(), { tenantId = null } = {}) {

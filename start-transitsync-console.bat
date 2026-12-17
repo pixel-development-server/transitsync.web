@@ -122,14 +122,19 @@ echo.
 
 :after_tunnel
 
-rem --- [5/8] clean rebuild + full asset/data check ---------------------------
-rem  Every start wipes client\dist, rebuilds all local assets, audits every file
-rem  byte-for-byte and verifies the read-only data contract. Caddy serves the
-rem  fresh dist straight from disk, with no reload needed.
+rem --- [5/8] API-only precheck (split hosting) ------------------------------
+rem  Frontend is built/deployed by GitHub Actions to GitHub Pages.
+rem  The home server runs API-only (SERVE_CLIENT=false), so we do NOT rebuild
+rem  client/dist on startup. We only run read-only local checks (DB/schema).
 set /a STEP+=1
-call :begin "Clean-loading web console, assets and data"
-node "%APP_DIR%\scripts\prepare-client.mjs"
-if errorlevel 1 goto :build_failed
+call :begin "API-only precheck (no frontend build; Pages owns the UI)"
+for /f "usebackq tokens=1,* delims==" %%A in (`findstr /B /I "SERVE_CLIENT=" "%SERVER_DIR%\.env" 2^>nul`) do set "SERVE_CLIENT=%%B"
+if /I not "%SERVE_CLIENT%"=="false" (
+  echo     [X] server\.env must set SERVE_CLIENT=false for split hosting.
+  echo         Frontend: https://transitsync.me  (GitHub Pages)
+  echo         Backend:  https://api.transitsync.me (this server, API-only)
+  goto :fatal
+)
 node "%APP_DIR%\scripts\full-check.mjs" --local
 if errorlevel 1 goto :fullcheck_failed
 echo.
@@ -150,12 +155,12 @@ if not errorlevel 1 net stop cloudflared >nul 2>&1
 call :ok
 
 rem --- [7/8] pre-flight gate -------------------------------------------------
-rem  Shared with the supervisor. Verifies required files, non-empty built
-rem  assets, .env configuration, tunnel ingress and the absence of any Git /
-rem  GitHub Pages fallback in the active routing config. A failure here stops
-rem  the boot before the public tunnel can be opened.
+rem  Shared with the supervisor. Verifies required files, API-only config,
+rem  env/cookie split-hosting settings, tunnel ingress and the absence of any
+rem  stale frontend/static fallback in the active routing config. A failure
+rem  here stops the boot before the public tunnel can be opened.
 set /a STEP+=1
-call :begin "Pre-flight gate (files, assets, config, routing)"
+call :begin "Pre-flight gate (files, API-only config, routing)"
 node "%APP_DIR%\scripts\preflight.mjs"
 if errorlevel 1 goto :preflight_failed
 
@@ -166,9 +171,11 @@ echo API/MySQL :%PORT%  ^-^>  Caddy :%PROXY_PORT%  ^-^>  tunnel (last)
 if not exist "%LOG_DIR%" mkdir "%LOG_DIR%" >nul 2>&1
 echo.
 echo   ================================================================
-echo     LIVE  --  activity and errors from ALL THREE processes stream below
-echo     (also saved to logs\transitsync-console.log)
-echo     Close this window (or press Ctrl+C) to take the site OFFLINE.
+echo     LIVE  --  backend API logs only (caddy/tunnel hidden)
+echo     (full log: logs\transitsync-console.log)
+echo     Frontend (GitHub Pages): https://transitsync.me
+echo     API (public):            https://api.transitsync.me/api/health
+echo     Close this window (or press Ctrl+C) to take the backend OFFLINE.
 echo   ================================================================
 echo.
 
@@ -189,7 +196,9 @@ echo   [.] Stopping TransitSync...
 powershell -NoProfile -ExecutionPolicy Bypass -File "%APP_DIR%\scripts\stop-existing-server.ps1" -Port %PORT% >nul 2>&1
 powershell -NoProfile -ExecutionPolicy Bypass -File "%APP_DIR%\scripts\stop-console-tunnel.ps1" >nul 2>&1
 echo   ================================================================
-echo     OFFLINE  --  the website is down until you run this again.
+echo     OFFLINE  --  backend API is down until you run this again.
+
+echo     (Frontend on GitHub Pages may still load, but API calls will fail.)
 echo   ================================================================
 echo.
 pause
@@ -200,17 +209,19 @@ rem ===========================================================================
 rem  viewer path - attached to the always-on service, owns nothing
 rem ===========================================================================
 :viewer
-title TransitSync - LIVE CONSOLE (VIEWER - attached to always-on service)
+title TransitSync - LIVE CONSOLE (VIEWER - backend API logs only)
 echo.
 echo   ================================================================
 echo     TransitSync  --  LIVE CONSOLE  (VIEWER MODE)
+echo     Backend API logs only (caddy/tunnel hidden).
 echo     The always-on TransitSync-Web service owns the site.
 echo     Closing this window does NOT take the site offline.
 echo   ================================================================
 echo.
-echo   Streaming %LOG%  (Ctrl+C to stop watching)
+echo   Streaming backend API logs from %LOG%  (Ctrl+C to stop watching)
+echo   Full unfiltered log: %LOG%
 echo.
-powershell -NoProfile -ExecutionPolicy Bypass -Command "Get-Content -LiteralPath '%LOG%' -Wait -Tail 50"
+powershell -NoProfile -ExecutionPolicy Bypass -Command "Get-Content -LiteralPath '%LOG%' -Wait -Tail 200 | Where-Object { $_ -match '^\s*api\s*\|' -or $_ -match 'console filter|session start|PRE-FLIGHT|GATE FAILED|backend is LIVE|PUBLIC SITE|OFFLINE|ERROR|FATAL|STOPPED' }"
 echo.
 echo   [.] Stopped watching. The site is still running in the background.
 pause

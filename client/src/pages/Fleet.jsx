@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+﻿import { useCallback, useEffect, useMemo, useState } from 'react';
 
 import { Icon } from '../components/Icon.jsx';
 import {
@@ -45,13 +45,13 @@ const EMPTY_ROUTE = {
  * Resolve the status to show for a bus row.
  *
  * `row.status` is the *lifecycle* state a fleet manager sets (ACTIVE /
- * MAINTENANCE / RETIRED) and stays authoritative — a bus in maintenance or one
+ * MAINTENANCE / RETIRED) and stays authoritative â€” a bus in maintenance or one
  * that has been retired must never be painted "Active" just because its route's
  * timetable says a service is running. Only a bus whose lifecycle is ACTIVE is
  * actually on the road, and only then do we overlay the timetable-derived status
  * so its badge ages with the Nepali clock.
  *
- * @returns {ReturnType<typeof evaluateBusStatus>|null} null → fall back to `row.status`
+ * @returns {ReturnType<typeof evaluateBusStatus>|null} null â†’ fall back to `row.status`
  */
 function resolveBusStatus(row, now) {
   if (row?.status === 'ACTIVE' && row.departureTime && row.arrivalTime) {
@@ -65,7 +65,7 @@ function resolveBusStatus(row, now) {
  *
  * `Badge` already owns the tone palette and exposes a `tone` prop, so the
  * dynamic vocabulary (good / warn / info / neutral) is passed straight through
- * rather than being funnelled through `StatusBadge`'s enum map — that keeps
+ * rather than being funnelled through `StatusBadge`'s enum map â€” that keeps
  * `StatusBadge`'s public API untouched for its many other callers. Rows without
  * a usable timetable (or a non-ACTIVE lifecycle) keep the exact previous
  * rendering. `now` is threaded in from the tab's single status clock.
@@ -198,7 +198,7 @@ function BusDialog({ open, onClose, onSaved, bus, routes, isPlatform, tenantId, 
               value={form.currentRouteId}
               onChange={set('currentRouteId')}
               error={fieldErrors.currentRouteId}
-              options={(routes ?? []).map((route) => ({ value: route.id, label: `${route.code} — ${route.name}` }))}
+              options={(routes ?? []).map((route) => ({ value: route.id, label: `${route.code} â€” ${route.name}` }))}
               placeholder="No route"
               disabled={saving}
             />
@@ -453,7 +453,7 @@ function RouteDialog({ open, onClose, onSaved, route, isPlatform = false, tenant
 
         <FormGrid columns={2}>
           <Input label="Route code" value={form.code} onChange={set('code')} error={fieldErrors.code} placeholder="R-05" required disabled={saving} className="font-mono uppercase" />
-          <Input label="Name" value={form.name} onChange={set('name')} error={fieldErrors.name} placeholder="Balkhu – Ring Road" required disabled={saving} />
+          <Input label="Name" value={form.name} onChange={set('name')} error={fieldErrors.name} placeholder="Balkhu â€“ Ring Road" required disabled={saving} />
           <Input label="Start point" value={form.startPoint} onChange={set('startPoint')} error={fieldErrors.startPoint} placeholder="Balkhu Chowk" required disabled={saving} />
           <Input label="End point" value={form.endPoint} onChange={set('endPoint')} error={fieldErrors.endPoint} placeholder="Kalimati" required disabled={saving} />
           <SegmentedControl
@@ -572,7 +572,7 @@ function BusesTab({ onEdit, tenantId, isPlatform }) {
           <p className="font-mono text-[0.8rem] font-bold text-mist-100">{row.code}</p>
           <p className="truncate text-[0.7rem] text-mist-500">
             {row.name}
-            {row.registrationNo ? ` · ${row.registrationNo}` : ''}
+            {row.registrationNo ? ` Â· ${row.registrationNo}` : ''}
           </p>
         </div>
       ),
@@ -585,9 +585,9 @@ function BusesTab({ onEdit, tenantId, isPlatform }) {
           <div className="flex min-w-0 items-center gap-1.5">
             <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: row.routeColor }} aria-hidden="true" />
             <div className="min-w-0">
-              <p className="truncate text-[0.76rem] text-mist-200">{row.routeCode} · {row.routeName}</p>
+              <p className="truncate text-[0.76rem] text-mist-200">{row.routeCode} Â· {row.routeName}</p>
               <p className="tabular truncate text-[0.66rem] text-mist-500">
-                {row.departureTime}–{row.arrivalTime} · {titleCase(row.routeShift)}
+                {row.departureTime}â€“{row.arrivalTime} Â· {titleCase(row.routeShift)}
               </p>
             </div>
           </div>
@@ -606,7 +606,7 @@ function BusesTab({ onEdit, tenantId, isPlatform }) {
             <p className="truncate text-[0.66rem] text-mist-500">{row.driverPhone ?? ''}</p>
           </div>
         ) : (
-          <span className="text-[0.72rem] text-mist-500">—</span>
+          <span className="text-[0.72rem] text-mist-500">â€”</span>
         ),
     },
     {
@@ -687,7 +687,7 @@ function BusesTab({ onEdit, tenantId, isPlatform }) {
         <FilterBar onClear={search || status ? () => { setSearch(''); setStatus(''); } : undefined}>
           <Input
             wrapperClass="w-full min-w-0 flex-1 sm:min-w-[13rem]"
-            placeholder="Search by code, name or registration…"
+            placeholder="Search by code, name or registrationâ€¦"
             icon="search"
             value={search}
             onChange={(event) => setSearch(event.target.value)}
@@ -746,7 +746,7 @@ function RoutesTab({ onEdit, tenantId, isPlatform }) {
   const routes = data?.routes ?? [];
 
   // Realtime CRUD fan-out. Routes listen to their own channel plus `bus_updated`
-  // because the "Buses" column is a live count of buses assigned to the route —
+  // because the "Buses" column is a live count of buses assigned to the route â€”
   // creating or deleting a bus changes it.
   const { subscribe } = useRealtime();
   useEffect(() => {
@@ -791,7 +791,7 @@ function RoutesTab({ onEdit, tenantId, isPlatform }) {
       label: 'Path',
       hideBelow: 'lg',
       render: (row) => (
-        <p className="max-w-xs truncate text-[0.76rem] text-mist-300" title={`${row.startPoint} → ${row.endPoint}`}>
+        <p className="max-w-xs truncate text-[0.76rem] text-mist-300" title={`${row.startPoint} â†’ ${row.endPoint}`}>
           {row.startPoint} <Icon name="arrowRight" className="mx-1 inline h-3 w-3 text-mist-500" />
           {row.endPoint}
         </p>
@@ -804,7 +804,7 @@ function RoutesTab({ onEdit, tenantId, isPlatform }) {
       render: (row) => (
         <div>
           <p className="tabular text-[0.76rem] text-mist-200">
-            {row.departureTime} – {row.arrivalTime}
+            {row.departureTime} â€“ {row.arrivalTime}
           </p>
           <p className="text-[0.66rem] text-mist-500">{titleCase(row.shift)}</p>
         </div>
@@ -917,11 +917,22 @@ function runTone(status) {
   return 'neutral';
 }
 
+function nptDateIso(value = new Date()) {
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Kathmandu',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).formatToParts(value);
+  const get = (type) => parts.find((p) => p.type === type)?.value;
+  return `${get('year')}-${get('month')}-${get('day')}`;
+}
+
 function RunsTab({ tenantId, isPlatform }) {
   const { can } = useAuth();
   const toast = useToast();
   const { subscribe } = useRealtime();
-  const [date, setDate] = useState(() => new Date().toISOString().slice(0, 10));
+  const [date, setDate] = useState(() => nptDateIso());
   const [status, setStatus] = useState('all');
   const [shiftKey, setShiftKey] = useState('all');
   const [busyId, setBusyId] = useState(null);
@@ -946,9 +957,10 @@ function RunsTab({ tenantId, isPlatform }) {
   async function generate() {
     setGenerating(true);
     try {
-      await api.post('/schedule/runs/generate', { date, ...(isPlatform && tenantId ? { tenantId } : {}) });
-      toast.success(`Route runs generated for ${date}.`);
-      reload({ silent: true });
+      const res = await api.post('/schedule/runs/generate', { date, ...(isPlatform && tenantId ? { tenantId } : {}) });
+      const d = res?.data ?? res ?? {};
+      toast.success(`Route runs ready for ${date} (${d.created ?? 0} created, ${d.updated ?? 0} updated).`);
+      await reload({ silent: true });
     } catch (e) { toast.error(e.message); }
     finally { setGenerating(false); }
   }
@@ -980,60 +992,62 @@ function RunsTab({ tenantId, isPlatform }) {
         <StatCard label="Unallocated" value={summary.unallocated} icon="bus" tone={summary.unallocated > 0 ? 'warn' : 'good'} />
       </div>
 
-      <div className="card p-3.5">
-        <div className="flex flex-wrap items-end gap-3">
-          <Input wrapperClass="w-full sm:w-44" label="Service date" type="date" value={date} onChange={(e) => setDate(e.target.value)} />
-          <Select wrapperClass="w-full sm:w-44" label="Status" value={status} onChange={(e) => setStatus(e.target.value)} options={[{value:'all',label:'All statuses'},{value:'UPCOMING',label:'Upcoming'},{value:'CURRENT',label:'Current'},{value:'COMPLETED',label:'Completed'}]} />
-          <Select wrapperClass="w-full sm:w-44" label="Shift" value={shiftKey} onChange={(e) => setShiftKey(e.target.value)} options={[{value:'all',label:'All shifts'},{value:'MORNING',label:'Morning'},{value:'DAY',label:'Day / Evening'}]} />
-          <div className="flex-1" />
+      <div className="card min-w-0 p-3.5">
+        <div className="flex flex-col gap-3 xl:flex-row xl:items-end">
+          <div className="grid min-w-0 flex-1 grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
+            <Input wrapperClass="min-w-0" label="Service date" type="date" value={date} onChange={(e) => setDate(e.target.value)} />
+            <Select wrapperClass="min-w-0" label="Status" value={status} onChange={(e) => setStatus(e.target.value)} options={[{value:'all',label:'All statuses'},{value:'UPCOMING',label:'Upcoming'},{value:'CURRENT',label:'Current'},{value:'COMPLETED',label:'Completed'}]} />
+            <Select wrapperClass="min-w-0" label="Shift" value={shiftKey} onChange={(e) => setShiftKey(e.target.value)} options={[{value:'all',label:'All shifts'},{value:'MORNING',label:'Morning'},{value:'DAY',label:'Day / Evening'}]} />
+          </div>
           {can('fleet:edit') ? (
-            <button type="button" className="btn btn-primary" onClick={generate} disabled={generating}>
+            <button type="button" className="btn btn-primary w-full shrink-0 xl:w-auto" onClick={generate} disabled={generating}>
               {generating ? <Spinner className="h-3.5 w-3.5" /> : <Icon name="refreshCw" className="h-3.5 w-3.5" />}
               Generate/reset runs
             </button>
           ) : null}
         </div>
-        <p className="mt-2 text-xs text-mist-500">Runs are auto-created after 6:00 PM NPT for the next operating day (Sun?Fri) with no bus allocated. Use allocation to attach a bus when ready.</p>
+        <p className="mt-2 text-xs text-mist-500">Runs are auto-created after 6:00 PM NPT for the next operating day (Sun–Fri) with no bus allocated. Use allocation to attach a bus when ready.</p>
       </div>
 
-      <div className="card overflow-hidden">
+      <div className="card min-w-0 overflow-hidden">
         {error ? <ErrorState error={error} onRetry={reload} /> : null}
         {!error && runs.length === 0 && !loading ? (
           <EmptyState icon="route" title="No route runs for this date" message="Generate runs from the double-shift timetable. Morning default drop is 12:30 PM, day/evening default drop is 4:00 PM." />
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[980px] text-sm">
+          <div className="overflow-x-auto overscroll-x-contain">
+            <table className="w-full min-w-[920px] text-sm">
               <thead>
                 <tr className="border-b border-white/10 text-left text-xs uppercase tracking-wide text-mist-500">
-                  <th className="py-2 pr-3">Route</th>
-                  <th className="py-2 pr-3">Shift</th>
-                  <th className="py-2 pr-3">Pickup</th>
-                  <th className="py-2 pr-3">Drop</th>
-                  <th className="py-2 pr-3">Status</th>
-                  <th className="py-2 pr-3">Allocated bus</th>
-                  <th className="py-2">Action</th>
+                  <th className="px-3 py-2 pr-3">Route</th>
+                  <th className="px-3 py-2 pr-3">Shift</th>
+                  <th className="px-3 py-2 pr-3">Pickup</th>
+                  <th className="px-3 py-2 pr-3">Drop</th>
+                  <th className="px-3 py-2 pr-3">Status</th>
+                  <th className="px-3 py-2 pr-3">Allocated bus</th>
+                  <th className="px-3 py-2">Action</th>
                 </tr>
               </thead>
               <tbody>
                 {loading && !data ? (
                   <tr><td colSpan={7} className="py-6 text-center text-mist-500"><Spinner className="mx-auto h-5 w-5" /></td></tr>
                 ) : runs.map((run) => (
-                  <tr key={run.id} className="border-b border-white/5">
-                    <td className="py-3 pr-3">
+                  <tr key={run.id} className="border-b border-white/5 align-middle">
+                    <td className="px-3 py-3 pr-3">
                       <div className="font-medium text-mist-100">{run.routeCode}</div>
                       <div className="text-xs text-mist-500">{run.routeName}</div>
                     </td>
-                    <td className="py-3 pr-3"><Badge tone={run.shiftKey === 'MORNING' ? 'info' : 'accent'}>{run.shiftKey === 'MORNING' ? 'Morning' : 'Day / Evening'}</Badge></td>
-                    <td className="py-3 pr-3 font-mono text-mist-200">{run.pickupTime}</td>
-                    <td className="py-3 pr-3 font-mono text-mist-200">{run.dropTime}</td>
-                    <td className="py-3 pr-3"><Badge tone={runTone(run.status)} dot>{run.status}</Badge></td>
-                    <td className="py-3 pr-3">
+                    <td className="px-3 py-3 pr-3"><Badge tone={run.shiftKey === 'MORNING' ? 'info' : 'accent'}>{run.shiftKey === 'MORNING' ? 'Morning' : 'Day / Evening'}</Badge></td>
+                    <td className="px-3 py-3 pr-3 font-mono text-mist-200">{run.pickupTime}</td>
+                    <td className="px-3 py-3 pr-3 font-mono text-mist-200">{run.dropTime}</td>
+                    <td className="px-3 py-3 pr-3"><Badge tone={runTone(run.status)} dot>{run.status}</Badge></td>
+                    <td className="px-3 py-3 pr-3">
                       {can('fleet:edit') ? (
                         <select
-                          className="w-full max-w-[220px] rounded-lg border border-white/10 bg-white/5 px-2 py-1.5 text-sm"
+                          className="w-full min-w-[180px] max-w-[260px] rounded-lg border border-white/10 bg-white/5 px-2.5 py-2 text-sm text-mist-100"
                           value={run.busId ?? ''}
                           disabled={busyId === run.id}
                           onChange={(e) => assign(run.id, e.target.value)}
+                          aria-label={`Allocate bus for ${run.routeCode} ${run.shiftKey}`}
                         >
                           <option value="">Unallocated</option>
                           {buses.map((b) => <option key={b.id} value={b.id}>{b.code}{b.name ? ` - ${b.name}` : ''}</option>)}
@@ -1042,7 +1056,23 @@ function RunsTab({ tenantId, isPlatform }) {
                         <span className="text-mist-300">{run.busCode || 'Unallocated'}</span>
                       )}
                     </td>
-                    <td className="py-3 text-xs text-mist-500">{run.source}{run.overrideId ? ' (exam override)' : ''}</td>
+                    <td className="px-3 py-3">
+                      <div className="flex items-center gap-2 whitespace-nowrap text-xs">
+                        <span className="text-mist-500">{run.source}{run.overrideId ? ' (exam override)' : ''}</span>
+                        {can('fleet:edit') && run.busId ? (
+                          <button
+                            type="button"
+                            className="btn btn-ghost !px-2 !py-1 text-[0.7rem]"
+                            onClick={() => assign(run.id, '')}
+                            disabled={busyId === run.id}
+                          >
+                            Unassign
+                          </button>
+                        ) : (
+                          <span className="rounded-md border border-white/10 px-2 py-1 text-[0.68rem] text-mist-500">Auto</span>
+                        )}
+                      </div>
+                    </td>
                   </tr>
                 ))}
               </tbody>
@@ -1099,22 +1129,24 @@ export default function Fleet() {
         }
       />
 
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-2.5">
-        <div className="flex gap-1 border-b border-[var(--border-subtle)]">
-          {availableTabs.map((entry) => (
-            <button
-              key={entry.key}
-              type="button"
-              onClick={() => setTab(entry.key)}
-              className={`-mb-px border-b-2 px-3.5 py-2 text-[0.82rem] font-semibold transition ${
-                tab === entry.key ? 'border-sky-500 text-sky-300' : 'border-transparent text-mist-500 hover:text-mist-300'
-              }`}
-            >
-              {entry.label}
-            </button>
-          ))}
+      <div className="mb-4 flex flex-col gap-2.5 lg:flex-row lg:items-end lg:justify-between">
+        <div className="min-w-0 overflow-x-auto">
+          <div className="flex min-w-max gap-1 border-b border-[var(--border-subtle)]">
+            {availableTabs.map((entry) => (
+              <button
+                key={entry.key}
+                type="button"
+                onClick={() => setTab(entry.key)}
+                className={`-mb-px border-b-2 px-3.5 py-2 text-[0.82rem] font-semibold transition ${
+                  tab === entry.key ? 'border-sky-500 text-sky-300' : 'border-transparent text-mist-500 hover:text-mist-300'
+                }`}
+              >
+                {entry.label}
+              </button>
+            ))}
+          </div>
         </div>
-        <CampusSelect isPlatform={isPlatform} colleges={colleges} value={tenantId} onChange={setTenantId} wrapperClass="w-full sm:w-60" />
+        <CampusSelect isPlatform={isPlatform} colleges={colleges} value={tenantId} onChange={setTenantId} wrapperClass="w-full min-w-0 sm:w-60 lg:shrink-0" />
       </div>
 
       {tab === 'buses' ? (
@@ -1148,3 +1180,4 @@ export default function Fleet() {
     </>
   );
 }
+
