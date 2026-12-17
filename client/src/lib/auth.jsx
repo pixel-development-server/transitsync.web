@@ -10,7 +10,7 @@
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 
-import { api, setToken, setUnauthorizedHandler, getToken, ApiError } from './api.js';
+import { api, setToken, setUnauthorizedHandler, getToken, ApiError, isServerUnavailableError } from './api.js';
 import { getDeviceFingerprint } from './deviceFingerprint.js';
 
 const AuthContext = createContext(null);
@@ -22,6 +22,7 @@ export function AuthProvider({ children }) {
   // so the UI does not collapse back to a full-page spinner.
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
+  const [serverUnavailable, setServerUnavailable] = useState(null);
 
   const permissions = useMemo(() => new Set(user?.permissions ?? []), [user]);
   const mustChangePassword = Boolean(user?.mustChangePassword);
@@ -53,6 +54,7 @@ export function AuthProvider({ children }) {
     if (!getToken()) {
       setUser(null);
       setSession(null);
+      setServerUnavailable(null);
       setLoading(false);
       return null;
     }
@@ -62,11 +64,27 @@ export function AuthProvider({ children }) {
       const response = await api.get('/auth/me');
       setUser(response.data.user);
       setSession(response.data.session ?? null);
+      setServerUnavailable(null);
       return response.data.user;
     } catch (cause) {
+      if (isServerUnavailableError(cause)) {
+        // Keep any existing session in memory; the app shows a global offline
+        // screen and retries without forcing a false logout.
+        setServerUnavailable({
+          status: Number(cause?.status ?? 0),
+          code: String(cause?.code ?? 'NETWORK_UNAVAILABLE'),
+          message: String(cause?.message ?? 'Cannot reach the TransitSync server.'),
+          checkedAt: new Date().toISOString(),
+          source: '/api/auth/me',
+        });
+        if (strict) throw cause;
+        return null;
+      }
+
       setToken(null);
       setUser(null);
       setSession(null);
+      setServerUnavailable(null);
       // The initial probe treats a dead token as "signed out". A caller that
       // has *just* exchanged credentials (login, Google, 2FA) passes
       // `strict: true` so a broken /me cannot look like a successful sign-in
@@ -107,17 +125,33 @@ export function AuthProvider({ children }) {
       // The fingerprint is what lets the server recognise this browser and, with
       // `rememberMe`, extend the session to the recognised-device TTL. It is
       // stable per browser install, not a tracking id.
-      const response = await api.post('/auth/login', {
-        email,
-        password,
-        rememberMe,
-        portalType,
-        deviceFingerprint: getDeviceFingerprint(),
-      });
-      return establishSession(response.data);
+      try {
+        const response = await api.post('/auth/login', {
+          email,
+          password,
+          rememberMe,
+          portalType,
+          deviceFingerprint: getDeviceFingerprint(),
+        });
+        setServerUnavailable(null);
+        return await establishSession(response.data);
+      } catch (error) {
+        if (isServerUnavailableError(error)) {
+          setServerUnavailable({
+            status: Number(error?.status ?? 0),
+            code: String(error?.code ?? 'NETWORK_UNAVAILABLE'),
+            message: String(error?.message ?? 'Cannot reach the TransitSync server.'),
+            checkedAt: new Date().toISOString(),
+            source: '/api/auth/login',
+          });
+        }
+        throw error;
+      }
     },
     [establishSession],
   );
+
+  const clearServerUnavailable = useCallback(() => setServerUnavailable(null), []);
 
   const value = useMemo(
     () => ({
@@ -125,6 +159,7 @@ export function AuthProvider({ children }) {
       session,
       loading,
       refreshing,
+      serverUnavailable,
       permissions,
       mustChangePassword,
       isAuthenticated: Boolean(user),
@@ -135,8 +170,9 @@ export function AuthProvider({ children }) {
       establishSession,
       signOut,
       refresh: loadSession,
+      clearServerUnavailable,
     }),
-    [user, session, loading, refreshing, permissions, mustChangePassword, signIn, establishSession, signOut, loadSession],
+    [user, session, loading, refreshing, serverUnavailable, permissions, mustChangePassword, signIn, establishSession, signOut, loadSession, clearServerUnavailable],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

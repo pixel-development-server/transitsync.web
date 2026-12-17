@@ -58,7 +58,7 @@ export class ApiError extends Error {
     this.details = Array.isArray(details) ? details : [];
   }
 
-  /** `{ field, message }[]` → `{ field: message }` for form display. */
+  /** `{ field, message }[]` -> `{ field: message }` for form display. */
   get fieldErrors() {
     const out = {};
     if (!Array.isArray(this.details)) return out;
@@ -68,6 +68,24 @@ export class ApiError extends Error {
     return out;
   }
 }
+
+/** Network/gateway failures where the TransitSync API is unreachable. */
+export function isServerUnavailableError(error) {
+  if (!error) return false;
+  const status = Number(error.status ?? 0);
+  const code = String(error.code ?? '').toUpperCase();
+  if (code === 'NETWORK_UNAVAILABLE') return true;
+  if (status === 0 || status === 502 || status === 503 || status === 504) return true;
+  const message = String(error.message ?? '').toLowerCase();
+  return (
+    message.includes('failed to fetch')
+    || message.includes('networkerror')
+    || message.includes('load failed')
+    || message.includes('network request failed')
+  );
+}
+
+export const API_HEALTH_URL = `${API_BASE}/health`;
 
 /** Thrown when the session is gone; the app reacts by returning to login. */
 export class SessionExpiredError extends ApiError {

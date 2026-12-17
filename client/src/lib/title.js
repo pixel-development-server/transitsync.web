@@ -11,6 +11,7 @@ import { createContext, useContext } from 'react';
 
 export const BASE_TITLE = 'TransitSync | Campus Shuttle Tracking';
 export const OFFLINE_TITLE = 'TransitSync | Server Offline';
+export const CONNECTION_OFFLINE_TITLE = 'TransitSync | Connection Offline';
 
 export const TitleContext = createContext(null);
 

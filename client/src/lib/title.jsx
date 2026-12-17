@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 
-import { BASE_TITLE, OFFLINE_TITLE, TitleContext } from './title.js';
+import { BASE_TITLE, OFFLINE_TITLE, CONNECTION_OFFLINE_TITLE, TitleContext } from './title.js';
 
 /** Owns document.title for the whole app, including loading and offline states. */
 export function TitleProvider({ children }) {
@@ -8,6 +8,7 @@ export function TitleProvider({ children }) {
     typeof navigator !== 'undefined' && navigator.onLine === false,
   );
   const [apiUnavailable, setApiUnavailable] = useState(false);
+  const [serverIssue, setServerIssue] = useState(null);
 
   useEffect(() => {
     const goOffline = () => setBrowserOffline(true);
@@ -21,15 +22,15 @@ export function TitleProvider({ children }) {
     };
   }, []);
 
-  const offline = browserOffline || apiUnavailable;
+  const offline = browserOffline || apiUnavailable || Boolean(serverIssue);
 
   useEffect(() => {
-    document.title = offline ? OFFLINE_TITLE : BASE_TITLE;
-  }, [offline]);
+    document.title = offline ? (serverIssue ? CONNECTION_OFFLINE_TITLE : OFFLINE_TITLE) : BASE_TITLE;
+  }, [offline, serverIssue]);
 
   const value = useMemo(
-    () => ({ offline, apiUnavailable, setApiUnavailable }),
-    [offline, apiUnavailable],
+    () => ({ offline, apiUnavailable, serverIssue, setApiUnavailable, setServerIssue }),
+    [offline, apiUnavailable, serverIssue],
   );
 
   return <TitleContext.Provider value={value}>{children}</TitleContext.Provider>;
