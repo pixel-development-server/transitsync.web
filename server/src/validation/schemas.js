@@ -340,6 +340,78 @@ export const bookingQuerySchema = z.object({
 });
 
 // ---------------------------------------------------------------------------
+// Route runs / exam schedule overrides
+// ---------------------------------------------------------------------------
+export const scheduleRunQuerySchema = z.object({
+  date: isoDate.optional(),
+  from: isoDate.optional(),
+  to: isoDate.optional(),
+  routeId: emptyToNull(idParam).optional(),
+  status: z.enum(['UPCOMING', 'CURRENT', 'COMPLETED', 'all']).optional(),
+  shiftKey: z.enum(['MORNING', 'DAY', 'all']).optional(),
+  tenantId: platformTenantId,
+});
+
+export const generateRunsSchema = z.object({
+  date: isoDate.optional(),
+  tenantId: platformTenantId,
+});
+
+export const assignRunBusSchema = z.object({
+  busId: emptyToNull(idParam).nullable().optional(),
+  tenantId: platformTenantId,
+});
+
+export const upsertScheduleOverrideSchema = z.object({
+  routeId: emptyToNull(idParam).nullable().optional(),
+  shiftKey: z.enum(['MORNING', 'DAY']).nullable().optional(),
+  label: trimmed(2, 120).optional().default('Exam schedule'),
+  startDate: isoDate,
+  endDate: isoDate,
+  pickupTime: emptyToNull(hhmm).optional(),
+  dropTime: emptyToNull(hhmm).optional(),
+  isActive: z.coerce.boolean().optional().default(true),
+  notes: optionalText(1000),
+  tenantId: platformTenantId,
+}).refine((d) => d.pickupTime || d.dropTime, {
+  message: 'Provide pickupTime and/or dropTime for the override.',
+  path: ['pickupTime'],
+});
+
+// ---------------------------------------------------------------------------
+// Student complaints / issue tickets
+// ---------------------------------------------------------------------------
+export const complaintCategorySchema = z.enum([
+  'BUS_DELAY', 'OVERCROWDING', 'RUDE_BEHAVIOR', 'CARD_SCAN_ISSUE', 'ROUTE_STOP_ISSUE', 'SAFETY', 'GENERAL_FEEDBACK', 'OTHER'
+]);
+
+export const createComplaintSchema = z.object({
+  category: complaintCategorySchema,
+  subject: trimmed(3, 200),
+  description: trimmed(5, 4000),
+  routeId: emptyToNull(idParam).nullable().optional(),
+  busId: emptyToNull(idParam).nullable().optional(),
+  isAnonymous: z.coerce.boolean().optional().default(false),
+  priority: z.enum(['LOW', 'MEDIUM', 'HIGH', 'URGENT']).optional().default('MEDIUM'),
+});
+
+export const complaintQuerySchema = z.object({
+  status: z.enum(['OPEN', 'IN_PROGRESS', 'RESOLVED', 'CLOSED', 'all']).optional(),
+  category: complaintCategorySchema.optional(),
+  anonymous: z.enum(['true', 'false', 'all']).optional(),
+  search: z.string().trim().max(120).optional(),
+  page: z.coerce.number().int().positive().optional(),
+  limit: z.coerce.number().int().positive().max(200).optional(),
+  tenantId: platformTenantId,
+});
+
+export const updateComplaintSchema = z.object({
+  status: z.enum(['OPEN', 'IN_PROGRESS', 'RESOLVED', 'CLOSED']).optional(),
+  adminResponse: optionalText(4000),
+  resolutionNotes: optionalText(4000),
+});
+
+// ---------------------------------------------------------------------------
 // Fleet
 // ---------------------------------------------------------------------------
 export const busBody = {

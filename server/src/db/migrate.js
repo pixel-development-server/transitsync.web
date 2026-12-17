@@ -7,6 +7,7 @@ import { PERMISSION_INDEX, ROLE_DEFAULTS } from './permissions.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const SCHEMA_PATH = path.resolve(__dirname, '..', '..', 'sql', 'schema.sql');
+const MIGRATIONS_DIR = path.resolve(__dirname, '..', '..', 'sql', 'migrations');
 
 /** Cheap content fingerprint so an edited schema is reported, not silently skipped. */
 function checksum(contents) {
@@ -66,9 +67,40 @@ export async function runMigrations({ fresh = false, log = () => {} } = {}) {
     ['schema.sql', sum],
   );
 
+  await applySqlMigrations({ log });
+
   await syncPermissionCatalogue();
   await syncInstitutionEmailDomains();
   return [{ filename: 'schema.sql', applied: true }];
+}
+
+async function applySqlMigrations({ log = () => {} } = {}) {
+  if (!fs.existsSync(MIGRATIONS_DIR)) return [];
+  const files = fs.readdirSync(MIGRATIONS_DIR)
+    .filter((name) => name.toLowerCase().endsWith('.sql'))
+    .sort();
+  const applied = [];
+  for (const filename of files) {
+    const full = path.join(MIGRATIONS_DIR, filename);
+    const sql = fs.readFileSync(full, 'utf8');
+    const sum = checksum(sql);
+    const [[existing]] = await adminPool.query(
+      'SELECT checksum FROM schema_migrations WHERE filename = ?',
+      [filename],
+    ).catch(() => [[null]]);
+    if (existing && existing.checksum === sum) {
+      continue;
+    }
+    log(`  -> applying migration ${filename}`);
+    await adminPool.query(sql);
+    await adminPool.query(
+      `INSERT INTO schema_migrations (filename, checksum) VALUES (?, ?)
+       ON DUPLICATE KEY UPDATE checksum = VALUES(checksum), applied_at = NOW()`,
+      [filename, sum],
+    );
+    applied.push({ filename, applied: true });
+  }
+  return applied;
 }
 
 /**

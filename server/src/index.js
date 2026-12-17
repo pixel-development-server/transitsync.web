@@ -7,6 +7,7 @@ import { ensureSuperAdmin } from './db/seed.js';
 import { ROLE_KEYS } from './db/permissions.js';
 import { createApp } from './app.js';
 import { hub } from './services/realtime.js';
+import { startScheduleEngine } from './services/scheduleEngine.js';
 import * as logger from '../logger.js';
 
 /**
@@ -92,6 +93,7 @@ const server = app.listen(config.port, config.host, () => {
     ['mode', config.nodeEnv],
   ]);
   logger.success(`Listening on ${config.host}:${config.port}.`);
+  try { startScheduleEngine(); logger.info('Schedule engine started (after-18:00 NPT auto-generation + status sync).'); } catch (e) { logger.warn(`Schedule engine failed to start: ${e.message}`); }
 
   if (needsSetup) {
     logger.warn('No System Administrator exists yet.');

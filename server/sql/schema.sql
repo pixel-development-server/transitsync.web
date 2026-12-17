@@ -508,6 +508,134 @@ CREATE TABLE IF NOT EXISTS schema_migrations (
 SET FOREIGN_KEY_CHECKS = 1;
 
 -- ---------------------------------------------------------------------------
+-- Double-shift timetable / route-run scheduling
+-- ---------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS route_shift_templates (
+  id                INT          NOT NULL AUTO_INCREMENT PRIMARY KEY,
+  route_id          INT          NOT NULL,
+  tenant_id         CHAR(36)     NULL,
+  shift_key         VARCHAR(20)  NOT NULL CHECK (shift_key IN ('MORNING', 'DAY')),
+  label             VARCHAR(80)  NOT NULL,
+  pickup_time       VARCHAR(10)  NOT NULL,
+  drop_time         VARCHAR(10)  NOT NULL,
+  operates_sun      TINYINT(1)   NOT NULL DEFAULT 1,
+  operates_mon      TINYINT(1)   NOT NULL DEFAULT 1,
+  operates_tue      TINYINT(1)   NOT NULL DEFAULT 1,
+  operates_wed      TINYINT(1)   NOT NULL DEFAULT 1,
+  operates_thu      TINYINT(1)   NOT NULL DEFAULT 1,
+  operates_fri      TINYINT(1)   NOT NULL DEFAULT 1,
+  operates_sat      TINYINT(1)   NOT NULL DEFAULT 0,
+  is_active         TINYINT(1)   NOT NULL DEFAULT 1,
+  created_at        DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at        DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  UNIQUE KEY uq_route_shift_template (route_id, shift_key),
+  KEY idx_route_shift_templates_tenant (tenant_id),
+  CONSTRAINT fk_route_shift_tpl_route FOREIGN KEY (route_id) REFERENCES routes(id) ON DELETE CASCADE,
+  CONSTRAINT fk_route_shift_tpl_tenant FOREIGN KEY (tenant_id) REFERENCES institutions(id) ON DELETE RESTRICT
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+CREATE TABLE IF NOT EXISTS route_shift_stops (
+  id            INT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+  route_id      INT NOT NULL,
+  shift_key     VARCHAR(20) NOT NULL CHECK (shift_key IN ('MORNING', 'DAY')),
+  sequence      INT NOT NULL,
+  name          VARCHAR(180) NOT NULL,
+  scheduled_time VARCHAR(10) NULL,
+  latitude      DECIMAL(10,7) NULL,
+  longitude     DECIMAL(10,7) NULL,
+  created_at    DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  UNIQUE KEY uq_route_shift_stop (route_id, shift_key, sequence),
+  KEY idx_route_shift_stops_route (route_id),
+  CONSTRAINT fk_route_shift_stops_route FOREIGN KEY (route_id) REFERENCES routes(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+CREATE TABLE IF NOT EXISTS route_schedule_overrides (
+  id                INT          NOT NULL AUTO_INCREMENT PRIMARY KEY,
+  tenant_id         CHAR(36)     NULL,
+  route_id          INT          NULL,
+  shift_key         VARCHAR(20)  NULL CHECK (shift_key IN ('MORNING', 'DAY')),
+  label             VARCHAR(120) NOT NULL DEFAULT 'Exam schedule',
+  start_date        DATE         NOT NULL,
+  end_date          DATE         NOT NULL,
+  pickup_time       VARCHAR(10)  NULL,
+  drop_time         VARCHAR(10)  NULL,
+  is_active         TINYINT(1)   NOT NULL DEFAULT 1,
+  notes             TEXT         NULL,
+  created_by        INT          NULL,
+  created_at        DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at        DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  KEY idx_route_sched_overrides_dates (start_date, end_date),
+  KEY idx_route_sched_overrides_route (route_id),
+  KEY idx_route_sched_overrides_tenant (tenant_id),
+  CONSTRAINT fk_route_sched_ov_route FOREIGN KEY (route_id) REFERENCES routes(id) ON DELETE CASCADE,
+  CONSTRAINT fk_route_sched_ov_tenant FOREIGN KEY (tenant_id) REFERENCES institutions(id) ON DELETE RESTRICT,
+  CONSTRAINT fk_route_sched_ov_user FOREIGN KEY (created_by) REFERENCES users(id) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+CREATE TABLE IF NOT EXISTS route_runs (
+  id                INT          NOT NULL AUTO_INCREMENT PRIMARY KEY,
+  tenant_id         CHAR(36)     NULL,
+  route_id          INT          NOT NULL,
+  bus_id            INT          NULL,
+  shift_key         VARCHAR(20)  NOT NULL CHECK (shift_key IN ('MORNING', 'DAY')),
+  service_date      DATE         NOT NULL,
+  pickup_time       VARCHAR(10)  NOT NULL,
+  drop_time         VARCHAR(10)  NOT NULL,
+  status            VARCHAR(20)  NOT NULL DEFAULT 'UPCOMING'
+                      CHECK (status IN ('UPCOMING', 'CURRENT', 'COMPLETED')),
+  source            VARCHAR(30)  NOT NULL DEFAULT 'AUTO',
+  override_id       INT          NULL,
+  notes             TEXT         NULL,
+  generated_at      DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  created_at        DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at        DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  UNIQUE KEY uq_route_runs_route_shift_date (route_id, shift_key, service_date),
+  KEY idx_route_runs_date (service_date),
+  KEY idx_route_runs_tenant (tenant_id),
+  KEY idx_route_runs_bus (bus_id),
+  CONSTRAINT fk_route_runs_route FOREIGN KEY (route_id) REFERENCES routes(id) ON DELETE CASCADE,
+  CONSTRAINT fk_route_runs_bus FOREIGN KEY (bus_id) REFERENCES buses(id) ON DELETE SET NULL,
+  CONSTRAINT fk_route_runs_tenant FOREIGN KEY (tenant_id) REFERENCES institutions(id) ON DELETE RESTRICT,
+  CONSTRAINT fk_route_runs_override FOREIGN KEY (override_id) REFERENCES route_schedule_overrides(id) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+-- ---------------------------------------------------------------------------
+-- Student complaint / issue tickets
+-- ---------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS complaint_tickets (
+  id                 INT          NOT NULL AUTO_INCREMENT PRIMARY KEY,
+  tenant_id          CHAR(36)     NOT NULL,
+  student_id         INT          NULL,
+  submitted_by_user_id INT        NULL,
+  is_anonymous       TINYINT(1)   NOT NULL DEFAULT 0,
+  category           VARCHAR(60)  NOT NULL,
+  subject            VARCHAR(200) NOT NULL,
+  description        TEXT         NOT NULL,
+  bus_id             INT          NULL,
+  route_id           INT          NULL,
+  status             VARCHAR(20)  NOT NULL DEFAULT 'OPEN'
+                       CHECK (status IN ('OPEN', 'IN_PROGRESS', 'RESOLVED', 'CLOSED')),
+  priority           VARCHAR(20)  NOT NULL DEFAULT 'MEDIUM'
+                       CHECK (priority IN ('LOW', 'MEDIUM', 'HIGH', 'URGENT')),
+  admin_response     TEXT         NULL,
+  resolution_notes   TEXT         NULL,
+  resolved_by        INT          NULL,
+  resolved_at        DATETIME     NULL,
+  created_at         DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at         DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  KEY idx_complaint_tickets_tenant (tenant_id),
+  KEY idx_complaint_tickets_student (student_id),
+  KEY idx_complaint_tickets_status (status),
+  KEY idx_complaint_tickets_created (created_at),
+  CONSTRAINT fk_complaint_tickets_tenant FOREIGN KEY (tenant_id) REFERENCES institutions(id) ON DELETE RESTRICT,
+  CONSTRAINT fk_complaint_tickets_student FOREIGN KEY (student_id) REFERENCES students(id) ON DELETE SET NULL,
+  CONSTRAINT fk_complaint_tickets_user FOREIGN KEY (submitted_by_user_id) REFERENCES users(id) ON DELETE SET NULL,
+  CONSTRAINT fk_complaint_tickets_bus FOREIGN KEY (bus_id) REFERENCES buses(id) ON DELETE SET NULL,
+  CONSTRAINT fk_complaint_tickets_route FOREIGN KEY (route_id) REFERENCES routes(id) ON DELETE SET NULL,
+  CONSTRAINT fk_complaint_tickets_resolver FOREIGN KEY (resolved_by) REFERENCES users(id) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+-- ---------------------------------------------------------------------------
 -- Default tenant (fixed UUID so fresh installs and the backfill agree).
 -- ---------------------------------------------------------------------------
 INSERT IGNORE INTO institutions (id, name, code, status)

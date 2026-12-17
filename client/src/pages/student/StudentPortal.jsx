@@ -142,12 +142,35 @@ function BusCard({ bus, state }) {
   );
 }
 
+const COMPLAINT_CATEGORIES = [
+  { value: 'BUS_DELAY', label: 'Bus delay' },
+  { value: 'OVERCROWDING', label: 'Overcrowding' },
+  { value: 'RUDE_BEHAVIOR', label: 'Rude behavior' },
+  { value: 'CARD_SCAN_ISSUE', label: 'Card scan issue' },
+  { value: 'ROUTE_STOP_ISSUE', label: 'Route / stop issue' },
+  { value: 'SAFETY', label: 'Safety' },
+  { value: 'GENERAL_FEEDBACK', label: 'General feedback' },
+  { value: 'OTHER', label: 'Other' },
+];
+
+function complaintStatusTone(status) {
+  if (status === 'OPEN') return 'warn';
+  if (status === 'IN_PROGRESS') return 'info';
+  if (status === 'RESOLVED') return 'good';
+  return 'neutral';
+}
+
 export default function StudentPortal() {
   const { user, signOut } = useAuth();
   const navigate = useNavigate();
+  const toast = useToast();
   const { data, error, loading, reload } = useApi('/student/me');
   const { data: scheduleData, error: scheduleError, loading: scheduleLoading, reload: reloadSchedule } =
     useApi('/student/routes');
+  const { data: myComplaintsData, reload: reloadComplaints } = useApi('/student/complaints/mine');
+  const [complaint, setComplaint] = useState({ category: 'BUS_DELAY', subject: '', description: '', routeId: '', busId: '', isAnonymous: false });
+  const [savingComplaint, setSavingComplaint] = useState(false);
+  const [complaintError, setComplaintError] = useState(null);
 
   // The route board and the rider's own state refresh quietly; occupancy moves
   // as Students scan on and off.
@@ -185,6 +208,30 @@ export default function StudentPortal() {
   const live = data?.live;
 
   const routes = scheduleData?.routes ?? [];
+  const myComplaints = myComplaintsData?.tickets ?? [];
+  const routeOptions = (routes || []).map((r) => ({ value: String(r.id), label: `${r.code} - ${r.name}` }));
+  const busOptions = (() => { const seen = new Set(); const out = []; for (const r of routes || []) for (const b of (r.buses||[])) { if (seen.has(b.id)) continue; seen.add(b.id); out.push({ value:String(b.id), label:`${b.code}${b.name ? ` - ${b.name}` : ''}` }); } return out; })();
+
+  async function submitComplaint(e) {
+    e.preventDefault();
+    setComplaintError(null);
+    if (!complaint.subject.trim() || !complaint.description.trim()) { setComplaintError('Subject and description are required.'); return; }
+    setSavingComplaint(true);
+    try {
+      await api.post('/student/complaints', {
+        category: complaint.category,
+        subject: complaint.subject.trim(),
+        description: complaint.description.trim(),
+        routeId: complaint.routeId ? Number(complaint.routeId) : null,
+        busId: complaint.busId ? Number(complaint.busId) : null,
+        isAnonymous: Boolean(complaint.isAnonymous),
+      });
+      toast.success(complaint.isAnonymous ? 'Anonymous complaint submitted.' : 'Complaint submitted.');
+      setComplaint({ category: 'BUS_DELAY', subject: '', description: '', routeId: '', busId: '', isAnonymous: false });
+      await reloadComplaints();
+    } catch (err) { setComplaintError(err?.message || 'Could not submit complaint.'); }
+    finally { setSavingComplaint(false); }
+  }
   const statusOf = (route) =>
     evaluateBusStatus(
       { departureTime: route?.departureTime, arrivalTime: route?.arrivalTime },
@@ -442,6 +489,91 @@ export default function StudentPortal() {
                   <AssetGlyph src={ASSETS.branding.iconRfid} className="h-4 w-4 shrink-0" />
                   No boarding activity recorded yet. Tap your card at the gate to begin.
                 </p>
+              )}
+            </Panel>
+
+            <Panel
+              title="Report an issue / complaint"
+              subtitle="Submit a complaint to your college transport/admin team. You can choose to submit anonymously."
+              icon="alert"
+            >
+              <form onSubmit={submitComplaint} className="space-y-3">
+                {complaintError ? <p className="rounded-lg border border-red-500/30 bg-red-500/10 px-3 py-2 text-sm text-red-200">{complaintError}</p> : null}
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <label className="block text-sm">
+                    <span className="mb-1 block text-mist-300">Category</span>
+                    <select className="w-full rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-sm" value={complaint.category} onChange={(e)=>setComplaint((c)=>({...c,category:e.target.value}))}>
+                      {COMPLAINT_CATEGORIES.map((o)=><option key={o.value} value={o.value}>{o.label}</option>)}
+                    </select>
+                  </label>
+                  <label className="block text-sm">
+                    <span className="mb-1 block text-mist-300">Related route (optional)</span>
+                    <select className="w-full rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-sm" value={complaint.routeId} onChange={(e)=>setComplaint((c)=>({...c,routeId:e.target.value}))}>
+                      <option value="">No specific route</option>
+                      {routeOptions.map((o)=><option key={o.value} value={o.value}>{o.label}</option>)}
+                    </select>
+                  </label>
+                </div>
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <label className="block text-sm">
+                    <span className="mb-1 block text-mist-300">Related bus (optional)</span>
+                    <select className="w-full rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-sm" value={complaint.busId} onChange={(e)=>setComplaint((c)=>({...c,busId:e.target.value}))}>
+                      <option value="">No specific bus</option>
+                      {busOptions.map((o)=><option key={o.value} value={o.value}>{o.label}</option>)}
+                    </select>
+                  </label>
+                  <label className="block text-sm">
+                    <span className="mb-1 block text-mist-300">Subject</span>
+                    <input className="w-full rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-sm" value={complaint.subject} onChange={(e)=>setComplaint((c)=>({...c,subject:e.target.value}))} maxLength={200} placeholder="Brief issue summary" required />
+                  </label>
+                </div>
+                <label className="block text-sm">
+                  <span className="mb-1 block text-mist-300">Description</span>
+                  <textarea className="w-full rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-sm" rows={4} value={complaint.description} onChange={(e)=>setComplaint((c)=>({...c,description:e.target.value}))} maxLength={4000} placeholder="Describe what happened..." required />
+                </label>
+                <label className="flex items-start gap-2 text-sm text-mist-200">
+                  <input type="checkbox" className="mt-1" checked={complaint.isAnonymous} onChange={(e)=>setComplaint((c)=>({...c,isAnonymous:e.target.checked}))} />
+                  <span>
+                    Submit anonymously
+                    <span className="block text-xs text-mist-500">Your name, email, college ID, and student record will not be shown to admins for this ticket.</span>
+                  </span>
+                </label>
+                <div className="flex justify-end">
+                  <button type="submit" className="btn btn-primary" disabled={savingComplaint}>{savingComplaint ? 'Submitting...' : 'Submit complaint'}</button>
+                </div>
+              </form>
+            </Panel>
+
+            <Panel title="My tickets" subtitle="Track the status of complaints you submitted." icon="chat">
+              {myComplaints.length === 0 ? (
+                <EmptyState icon="chat" title="No tickets yet" message="Complaints you submit will appear here with status updates." />
+              ) : (
+                <div className="space-y-3">
+                  {myComplaints.map((t) => (
+                    <div key={t.id} className="rounded-xl border border-white/10 bg-white/[0.03] p-3">
+                      <div className="flex flex-wrap items-start justify-between gap-2">
+                        <div>
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="font-medium text-mist-100">#{t.id} {t.subject}</span>
+                            <Badge tone={complaintStatusTone(t.status)}>{t.status.replace('_',' ')}</Badge>
+                            {t.isAnonymous ? <Badge tone="neutral">Anonymous</Badge> : null}
+                          </div>
+                          <p className="mt-1 text-xs text-mist-500">{COMPLAINT_CATEGORIES.find((c)=>c.value===t.category)?.label || t.category} ? {formatDateTime(t.createdAt)}{t.routeCode ? ` ? Route ${t.routeCode}` : ''}{t.busCode ? ` ? Bus ${t.busCode}` : ''}</p>
+                        </div>
+                      </div>
+                      <p className="mt-2 whitespace-pre-wrap text-sm text-mist-300">{t.description}</p>
+                      {t.adminResponse ? (
+                        <div className="mt-3 rounded-lg border border-sky-500/20 bg-sky-500/5 p-3">
+                          <p className="text-xs font-semibold uppercase tracking-wide text-sky-300">Admin response</p>
+                          <p className="mt-1 whitespace-pre-wrap text-sm text-mist-200">{t.adminResponse}</p>
+                        </div>
+                      ) : null}
+                      {t.resolutionNotes ? (
+                        <p className="mt-2 text-xs text-mist-500">Resolution notes: {t.resolutionNotes}</p>
+                      ) : null}
+                    </div>
+                  ))}
+                </div>
               )}
             </Panel>
           </>

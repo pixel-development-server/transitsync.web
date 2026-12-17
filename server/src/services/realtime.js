@@ -29,6 +29,8 @@ export const CHANNEL_PERMISSIONS = {
   // Trip selections are student records: read them with the roster, or with
   // attendance when a campus only holds the scan/reporting set.
   bookings: ['students:read', 'attendance:read', 'dashboard:read'],
+  // Complaint tickets are tenant-scoped; only staff with complaints read permission receive them.
+  complaints: ['complaints:read', 'complaints:resolve'],
 };
 
 const HEARTBEAT_MS = 25_000;

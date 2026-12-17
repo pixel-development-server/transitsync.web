@@ -20,6 +20,8 @@ import institutionRoutes from './institution.routes.js';
 import superAdminRoutes from './superadmin.routes.js';
 import studentPortalRoutes from './student.routes.js';
 import bookingRoutes from './bookings.routes.js';
+import scheduleRoutes from './schedule.routes.js';
+import adminComplaintsRouter, { studentComplaintsRouter } from './complaints.routes.js';
 import { getDb } from '../db/connection.js';
 import { hub } from '../services/realtime.js';
 
@@ -99,7 +101,12 @@ router.use('/institution', institutionRoutes);
 router.use('/super-admin', superAdminRoutes);
 // Rider portal — exclusive to the Level 1 `student` role.
 router.use('/student', studentPortalRoutes);
-// Daily route/bus bookings — riders manage their own, staff read the ledger.
+// Daily route/bus bookings - riders manage their own, staff read the ledger.
 router.use('/bookings', bookingRoutes);
+// Double-shift schedule runs / exam overrides.
+router.use('/schedule', scheduleRoutes);
+// Student complaint tickets (rider + admin).
+router.use('/student/complaints', studentComplaintsRouter);
+router.use('/complaints', adminComplaintsRouter);
 
 export default router;

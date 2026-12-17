@@ -28,6 +28,12 @@ export const NAV_SECTIONS = [
     items: [{ to: '/buses-routes', label: 'Buses & Routes', icon: 'bus', permission: 'fleet:read' }],
   },
   {
+    label: 'Support',
+    items: [
+      { to: '/complaints', label: 'Student Complaints', icon: 'alert', permission: 'complaints:read' },
+    ],
+  },
+  {
     label: 'Administration',
     items: [
       { to: '/users', label: 'User Management', icon: 'users', permission: 'users:read' },

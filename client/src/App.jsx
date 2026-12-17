@@ -26,8 +26,10 @@ import { Icon } from './components/Icon.jsx';
 import { LoadingSplash, SplashTransition } from './components/LoadingSplash.jsx';
 import SessionTimeout from './components/SessionTimeout.jsx';
 import { EmptyState, Spinner } from './components/ui.jsx';
+import ServerOfflineScreen from './components/ServerOfflineScreen.jsx';
 import { AuthProvider, useAuth } from './lib/auth.jsx';
 import { useApi } from './lib/hooks.js';
+import { isServerUnavailableError } from './lib/api.js';
 import { RealtimeProvider } from './lib/stream-context.jsx';
 import { ToastProvider } from './lib/toast.jsx';
 import { BASE_TITLE, OFFLINE_TITLE, useTitle } from './lib/title.js';
@@ -53,8 +55,15 @@ const StudentManagement = lazy(() => import('./pages/StudentManagement.jsx'));
 const Colleges = lazy(() => import('./pages/super-admin/Colleges.jsx'));
 const PlatformSystem = lazy(() => import('./pages/super-admin/SystemPanel.jsx'));
 const StudentPortal = lazy(() => import('./pages/student/StudentPortal.jsx'));
+const Complaints = lazy(() => import('./pages/Complaints.jsx'));
 
 const SPLASH_TITLE = BASE_TITLE;
+function apiBaseUrl() {
+  const raw = (import.meta.env.VITE_API_URL ?? '').trim().replace(/\/+$/, '');
+  if (!raw) return '/api';
+  return raw.toLowerCase().endsWith('/api') ? raw : `${raw}/api`;
+}
+
 const SPLASH_MESSAGE = 'Loading your campus shuttle console…';
 
 /**
@@ -191,21 +200,19 @@ function StaffOnly() {
  */
 function SetupGate({ children }) {
   const { data, error, loading, refreshing, reload } = useApi('/auth/setup-status');
-  const { offline, apiUnavailable, setApiUnavailable } = useTitle();
+  const { offline, setApiUnavailable, setServerIssue } = useTitle();
   const location = useLocation();
   const [rechecking, setRechecking] = useState(false);
+  const [retrying, setRetrying] = useState(false);
   const wasOffline = useRef(offline);
 
   const bootstrapped = data?.bootstrapped !== false;
   const atSetup = location.pathname === '/system-setup';
+  const unavailable = offline || isServerUnavailableError(error);
 
-  // Re-check setup status whenever a not-yet-initialised deployment asks for a
-  // route other than the wizard (for example /login right after setup finished).
-  // Without this the gate keeps its stale "not bootstrapped" answer and bounces
-  // the user back to the wizard, which remounts, refetches, and loops forever.
   useEffect(() => {
-    if (bootstrapped) return; // already initialised — nothing to re-check
-    if (atSetup) return; // the wizard is the correct place — nothing to bounce
+    if (bootstrapped) return;
+    if (atSetup) return;
     let active = true;
     setRechecking(true);
     reload({ silent: true }).finally(() => {
@@ -214,34 +221,71 @@ function SetupGate({ children }) {
     return () => {
       active = false;
     };
-    // bootstrapped/atSetup are read from the latest render; only the route
-    // change triggers the re-check.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [location.pathname]);
 
-  // The only state that flips the tab to the offline title. A successful
-  // setup-status response (including after a manual retry) clears it again.
   useEffect(() => {
-    // useApi keeps the last successful payload on a failed refresh, so a stale
-    // `data` must not mask a fresh setup-status error.
-    setApiUnavailable(Boolean(error));
-  }, [error, setApiUnavailable]);
+    const issue = isServerUnavailableError(error)
+      ? {
+          status: Number(error?.status ?? 0),
+          code: String(error?.code ?? 'NETWORK_UNAVAILABLE'),
+          message: String(error?.message ?? 'Cannot reach the TransitSync server.'),
+          checkedAt: new Date().toISOString(),
+          source: '/api/auth/setup-status',
+          url: `${apiBaseUrl()}/health`,
+        }
+      : null;
+    setApiUnavailable(Boolean(error) && isServerUnavailableError(error));
+    setServerIssue(issue);
+  }, [error, setApiUnavailable, setServerIssue]);
 
-  // A stale error from the offline period must not keep the fallback up after
-  // connectivity returns. Re-probe once; the title clears as soon as offline
-  // is false, and the screen clears once the probe succeeds.
   useEffect(() => {
     if (wasOffline.current && !offline && error) reload({ silent: true });
     wasOffline.current = offline;
   }, [offline, error, reload]);
 
-  if (offline || apiUnavailable || error) {
+  async function handleRetry(info) {
+    // A failed health probe should only update status details.
+    if (info?.source === 'health-check' && info.ok === false) return;
+    setRetrying(true);
+    try {
+      await reload({ silent: true });
+    } finally {
+      setRetrying(false);
+    }
+  }
+
+  if (unavailable) {
+    return (
+      <ServerOfflineScreen
+        checking={refreshing || retrying}
+        details={isServerUnavailableError(error)
+          ? {
+              status: Number(error?.status ?? 0),
+              code: String(error?.code ?? 'NETWORK_UNAVAILABLE'),
+              message: String(error?.message ?? 'Cannot reach the TransitSync server.'),
+              checkedAt: new Date().toISOString(),
+              url: `${apiBaseUrl()}/health`,
+            }
+          : {
+              status: 0,
+              code: 'OFFLINE',
+              message: 'The browser is offline or the server cannot be reached.',
+              checkedAt: null,
+              url: `${apiBaseUrl()}/health`,
+            }}
+        onRetry={handleRetry}
+      />
+    );
+  }
+
+  if (error) {
     return (
       <FallbackScreen
-        title={OFFLINE_TITLE}
-        message="The server is offline. Sign-in and live data are temporarily unavailable."
-        busy={refreshing}
-        onRetry={() => reload({ silent: true })}
+        title={BASE_TITLE}
+        message={error?.message || 'The server could not be reached. Try again in a moment.'}
+        busy={refreshing || retrying}
+        onRetry={handleRetry}
       />
     );
   }
@@ -250,8 +294,6 @@ function SetupGate({ children }) {
   if (!bootstrapped && !atSetup) content = <Navigate to="/system-setup" replace />;
   else if (bootstrapped && atSetup) content = <Navigate to="/login" replace />;
 
-  // Keep the splash through the final check so the first resolved screen fades
-  // in underneath instead of replacing the card in one abrupt frame.
   return (
     <SplashTransition
       active={loading || rechecking}
@@ -260,6 +302,37 @@ function SetupGate({ children }) {
     >
       {content}
     </SplashTransition>
+  );
+}
+
+function ServerGate({ children }) {
+  const { serverUnavailable, refresh, refreshing } = useAuth();
+  const [retrying, setRetrying] = useState(false);
+
+  if (!serverUnavailable) return children;
+
+  async function handleRetry(info) {
+    if (info?.source === 'health-check' && info?.ok === false) return;
+    setRetrying(true);
+    try {
+      await refresh({ silent: true });
+    } finally {
+      setRetrying(false);
+    }
+  }
+
+  return (
+    <ServerOfflineScreen
+      checking={refreshing || retrying}
+      details={{
+        status: Number(serverUnavailable.status ?? 0),
+        code: String(serverUnavailable.code ?? 'NETWORK_UNAVAILABLE'),
+        message: String(serverUnavailable.message ?? 'Cannot reach the TransitSync server.'),
+        checkedAt: serverUnavailable.checkedAt || null,
+        url: `${apiBaseUrl()}/health`,
+      }}
+      onRetry={handleRetry}
+    />
   );
 }
 
@@ -343,6 +416,14 @@ function AppRoutes() {
               element={
                 <PermissionGate permission="alerts:read">
                   <Alerts />
+                </PermissionGate>
+              }
+            />
+            <Route
+              path="complaints"
+              element={
+                <PermissionGate permission="complaints:read">
+                  <Complaints />
                 </PermissionGate>
               }
             />
@@ -436,9 +517,11 @@ export default function App() {
           <AuthProvider>
             <RealtimeProvider>
               <SessionTimeout />
-              <SetupGate>
-                <ErrorBoundary><AppRoutes /></ErrorBoundary>
-              </SetupGate>
+              <ServerGate>
+                <SetupGate>
+                  <ErrorBoundary><AppRoutes /></ErrorBoundary>
+                </SetupGate>
+              </ServerGate>
             </RealtimeProvider>
           </AuthProvider>
         </ToastProvider>

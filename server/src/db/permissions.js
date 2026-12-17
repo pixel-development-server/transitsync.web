@@ -57,6 +57,16 @@ export const MODULES = [
     ],
   },
   {
+    key: 'complaints',
+    label: 'Student Complaints / Issue Tickets',
+    description: 'Student-submitted complaints and issue tickets, scoped to the student\'s college.',
+    actions: [
+      { action: 'create', label: 'Create' },
+      { action: 'read', label: 'Read' },
+      { action: 'resolve', label: 'Resolve / Respond' },
+    ],
+  },
+  {
     key: 'simulator',
     label: 'RFID Simulator',
     description: 'Virtual card-tap testing bench for the live reader fleet.',
@@ -227,6 +237,8 @@ export const ROLE_DEFAULTS = {
       'attendance:export',
       'alerts:read',
       'alerts:resolve',
+      'complaints:read',
+      'complaints:resolve',
       'simulator:scan',
       'settings:read',
     ],
