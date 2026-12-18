@@ -95,10 +95,22 @@ export default function Complaints() {
       />
 
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <div className="card"><div className="text-xs text-mist-500">Tickets</div><div className="mt-1 text-2xl font-semibold">{counts.total}</div></div>
-        <div className="card"><div className="text-xs text-mist-500">Open</div><div className="mt-1 text-2xl font-semibold text-amber-300">{counts.open}</div></div>
-        <div className="card"><div className="text-xs text-mist-500">In progress</div><div className="mt-1 text-2xl font-semibold text-sky-300">{counts.inProgress}</div></div>
-        <div className="card"><div className="text-xs text-mist-500">Anonymous</div><div className="mt-1 text-2xl font-semibold">{counts.anonymous}</div></div>
+        <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+          <div className="text-xs font-medium uppercase tracking-wide text-slate-500">Tickets</div>
+          <div className="mt-2 text-2xl font-semibold text-slate-900">{counts.total}</div>
+        </div>
+        <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+          <div className="text-xs font-medium uppercase tracking-wide text-slate-500">Open</div>
+          <div className="mt-2 text-2xl font-semibold text-amber-600">{counts.open}</div>
+        </div>
+        <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+          <div className="text-xs font-medium uppercase tracking-wide text-slate-500">In progress</div>
+          <div className="mt-2 text-2xl font-semibold text-sky-600">{counts.inProgress}</div>
+        </div>
+        <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+          <div className="text-xs font-medium uppercase tracking-wide text-slate-500">Anonymous</div>
+          <div className="mt-2 text-2xl font-semibold text-slate-900">{counts.anonymous}</div>
+        </div>
       </div>
 
       <Panel title="Complaints / Reports" subtitle="Only tickets for your own college are shown." icon="chat">
@@ -109,40 +121,44 @@ export default function Complaints() {
         </FilterBar>
 
         {error ? <ErrorState error={error} onRetry={() => reload()} /> : null}
-        {loading && !data ? <div className="flex items-center gap-2 text-sm text-mist-500"><Spinner className="h-4 w-4" />Loading complaints...</div> : null}
+        {loading && !data ? <div className="flex items-center gap-2 text-sm text-slate-500"><Spinner className="h-4 w-4" />Loading complaints...</div> : null}
 
         {!loading && tickets.length === 0 ? (
           <EmptyState icon="chat" title="No complaints found" message="Student issue tickets for this college will appear here." />
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[900px] text-sm">
+          <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white">
+            <table className="w-full min-w-[980px] text-sm">
               <thead>
-                <tr className="border-b border-white/10 text-left text-xs uppercase tracking-wide text-mist-500">
-                  <th className="py-2 pr-3">Ticket</th>
-                  <th className="py-2 pr-3">Category</th>
-                  <th className="py-2 pr-3">Submitted by</th>
-                  <th className="py-2 pr-3">Route/Bus</th>
-                  <th className="py-2 pr-3">Status</th>
-                  <th className="py-2 pr-3">Created</th>
-                  <th className="py-2">Action</th>
+                <tr className="border-b border-slate-200 bg-slate-50 text-left text-xs uppercase tracking-wide text-slate-500">
+                  <th className="px-3 py-3 pr-3">Ticket</th>
+                  <th className="px-3 py-3 pr-3">Category</th>
+                  <th className="px-3 py-3 pr-3">Submitted by</th>
+                  <th className="px-3 py-3 pr-3">Route/Bus</th>
+                  <th className="px-3 py-3 pr-3">Status</th>
+                  <th className="px-3 py-3 pr-3">Created</th>
+                  <th className="px-3 py-3">Action</th>
                 </tr>
               </thead>
               <tbody>
                 {tickets.map((t) => (
-                  <tr key={t.id} className="border-b border-white/5 align-top">
-                    <td className="py-3 pr-3">
-                      <div className="font-medium text-white">#{t.id} {t.subject}</div>
-                      <div className="mt-1 line-clamp-2 max-w-md text-xs text-mist-400">{t.description}</div>
+                  <tr key={t.id} className="border-b border-slate-100 align-top last:border-b-0 hover:bg-slate-50/70">
+                    <td className="px-3 py-3 pr-3">
+                      <div className="font-medium text-slate-900">#{t.id} {t.subject}</div>
+                      <div className="mt-1 line-clamp-2 max-w-md text-xs text-slate-500">{t.description}</div>
                     </td>
-                    <td className="py-3 pr-3 text-mist-300">{CATEGORY_LABELS[t.category] || t.category}</td>
-                    <td className="py-3 pr-3">
-                      {t.isAnonymous ? <Badge tone="neutral">Anonymous</Badge> : <span className="text-mist-200">{t.studentName || 'Student'}</span>}
-                      {!t.isAnonymous && t.studentEmail ? <div className="text-xs text-mist-500">{t.studentEmail}</div> : null}
+                    <td className="px-3 py-3 pr-3 text-slate-700">{CATEGORY_LABELS[t.category] || t.category}</td>
+                    <td className="px-3 py-3 pr-3">
+                      {t.isAnonymous ? <Badge tone="neutral">Anonymous</Badge> : <span className="text-slate-800">{t.studentName || 'Student'}</span>}
+                      {!t.isAnonymous && t.studentEmail ? <div className="text-xs text-slate-500">{t.studentEmail}</div> : null}
                     </td>
-                    <td className="py-3 pr-3 text-xs text-mist-400">{t.routeCode || '?'} {t.busCode ? ` / ${t.busCode}` : ''}</td>
-                    <td className="py-3 pr-3"><StatusBadge status={t.status} tone={statusTone(t.status)} /></td>
-                    <td className="py-3 pr-3 text-xs text-mist-400">{formatDateTime(t.createdAt)}</td>
-                    <td className="py-3">
+                    <td className="px-3 py-3 pr-3 text-xs text-slate-600">
+                      <span>{t.routeCode || '?'}</span>
+                      {t.busCode ? <span className="text-slate-400"> ? </span> : null}
+                      {t.busCode ? <span>{t.busCode}</span> : null}
+                    </td>
+                    <td className="px-3 py-3 pr-3"><StatusBadge status={t.status} tone={statusTone(t.status)} /></td>
+                    <td className="px-3 py-3 pr-3 text-xs text-slate-500">{formatDateTime(t.createdAt)}</td>
+                    <td className="px-3 py-3">
                       <button type="button" className="btn btn-secondary btn-sm" onClick={() => openTicket(t)} disabled={!can('complaints:resolve')}>
                         {can('complaints:resolve') ? 'Review' : 'View'}
                       </button>
@@ -156,32 +172,75 @@ export default function Complaints() {
       </Panel>
 
       {selected ? (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-          <div className="w-full max-w-2xl rounded-2xl border border-white/10 bg-[#0f172a] p-5 shadow-2xl">
-            <div className="flex items-start justify-between gap-4">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4">
+          <div className="w-full max-w-2xl rounded-2xl border border-slate-200 bg-white p-5 shadow-xl">
+            <div className="flex items-start justify-between gap-4 border-b border-slate-200 pb-4">
               <div>
-                <h3 className="text-lg font-semibold">Complaint #{selected.id}</h3>
-                <p className="text-sm text-mist-400">{selected.subject}</p>
+                <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">Student complaint</p>
+                <h3 className="mt-1 text-lg font-semibold text-slate-900">Complaint #{selected.id}</h3>
+                <p className="mt-1 text-sm text-slate-600">{selected.subject}</p>
               </div>
               <button type="button" className="btn btn-secondary btn-sm" onClick={() => setSelected(null)}>Close</button>
             </div>
-            <div className="mt-4 space-y-3 text-sm">
-              <div className="rounded-xl border border-white/10 bg-white/5 p-3">
-                <div className="flex flex-wrap gap-2">{selected.isAnonymous ? <Badge tone="neutral">Anonymous</Badge> : <Badge tone="info">Identified</Badge>}<Badge tone="accent">{CATEGORY_LABELS[selected.category] || selected.category}</Badge></div>
-                <p className="mt-3 whitespace-pre-wrap text-mist-200">{selected.description}</p>
-                <div className="mt-3 text-xs text-mist-500">Submitted: {formatDateTime(selected.createdAt)} {selected.routeCode ? ` ? Route ${selected.routeCode}` : ''} {selected.busCode ? ` ? Bus ${selected.busCode}` : ''}</div>
-                {!selected.isAnonymous ? <div className="mt-1 text-xs text-mist-500">Student: {selected.studentName || '?'} {selected.studentEmail ? `(${selected.studentEmail})` : ''}</div> : <div className="mt-1 text-xs text-amber-300">Student identity hidden because this ticket was submitted anonymously.</div>}
+
+            <div className="mt-4 space-y-4 text-sm">
+              <div className="rounded-xl border border-slate-200 bg-slate-50 p-4">
+                <div className="flex flex-wrap gap-2">
+                  {selected.isAnonymous ? <Badge tone="neutral">Anonymous</Badge> : <Badge tone="info">Identified</Badge>}
+                  <span className="inline-flex items-center rounded-full border border-slate-200 bg-white px-2.5 py-1 text-xs font-medium text-slate-700">
+                    {CATEGORY_LABELS[selected.category] || selected.category}
+                  </span>
+                  <StatusBadge status={selected.status} tone={statusTone(selected.status)} />
+                </div>
+                <p className="mt-3 whitespace-pre-wrap text-slate-700">{selected.description}</p>
+                <div className="mt-3 text-xs text-slate-500">
+                  Submitted: {formatDateTime(selected.createdAt)}
+                  {selected.routeCode ? <span> ? Route {selected.routeCode}</span> : null}
+                  {selected.busCode ? <span> ? Bus {selected.busCode}</span> : null}
+                </div>
+                {!selected.isAnonymous ? (
+                  <div className="mt-2 text-xs text-slate-600">
+                    Student: {selected.studentName || '?'}{selected.studentEmail ? ` (${selected.studentEmail})` : ''}
+                  </div>
+                ) : (
+                  <div className="mt-3 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">
+                    Student identity is hidden because this ticket was submitted anonymously.
+                  </div>
+                )}
               </div>
+
               {formError ? <FormError message={formError} /> : null}
+
               <FormGrid>
-                <Select label="Status" value={draft.status} onChange={(e) => setDraft((d) => ({ ...d, status: e.target.value }))} options={STATUS_OPTIONS.filter((o) => o.value !== 'all')} />
+                <Select
+                  label="Status"
+                  value={draft.status}
+                  onChange={(e) => setDraft((d) => ({ ...d, status: e.target.value }))}
+                  options={STATUS_OPTIONS.filter((o) => o.value !== 'all')}
+                />
               </FormGrid>
-              <Textarea label="Admin response (visible to student)" value={draft.adminResponse} onChange={(e) => setDraft((d) => ({ ...d, adminResponse: e.target.value }))} rows={3} />
-              <Textarea label="Resolution notes" value={draft.resolutionNotes} onChange={(e) => setDraft((d) => ({ ...d, resolutionNotes: e.target.value }))} rows={3} />
+
+              <Textarea
+                label="Admin response (visible to student)"
+                value={draft.adminResponse}
+                onChange={(e) => setDraft((d) => ({ ...d, adminResponse: e.target.value }))}
+                rows={4}
+                placeholder="Write a response the student can see..."
+              />
+              <Textarea
+                label="Resolution notes"
+                value={draft.resolutionNotes}
+                onChange={(e) => setDraft((d) => ({ ...d, resolutionNotes: e.target.value }))}
+                rows={3}
+                placeholder="Internal/operational notes about how this was resolved..."
+              />
             </div>
-            <div className="mt-5 flex justify-end gap-2">
+
+            <div className="mt-5 flex justify-end gap-2 border-t border-slate-200 pt-4">
               <button type="button" className="btn btn-secondary" onClick={() => setSelected(null)}>Cancel</button>
-              <button type="button" className="btn btn-primary" onClick={save} disabled={saving || !can('complaints:resolve')}>{saving ? 'Saving...' : 'Save update'}</button>
+              <button type="button" className="btn btn-primary" onClick={save} disabled={saving || !can('complaints:resolve')}>
+                {saving ? 'Saving...' : 'Save update'}
+              </button>
             </div>
           </div>
         </div>

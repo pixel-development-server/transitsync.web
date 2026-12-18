@@ -264,6 +264,53 @@ router.get(
         'SELECT name, sequence, scheduled_time, latitude, longitude FROM route_stops WHERE route_id = ? ORDER BY sequence',
         row.id,
       );
+
+      // Double-shift aware: expose both Morning and Day/Evening stop lists so the
+      // student portal can show the correct pickup times for the active shift.
+      const templates = await db.all(
+        `SELECT shift_key, pickup_time, drop_time FROM route_shift_templates
+          WHERE route_id = ? AND is_active = 1 ORDER BY shift_key ASC`,
+        row.id,
+      ).catch(() => []);
+      const shiftStopsRows = await db.all(
+        `SELECT shift_key, name, sequence, scheduled_time, latitude, longitude
+           FROM route_shift_stops WHERE route_id = ? ORDER BY shift_key ASC, sequence ASC`,
+        row.id,
+      ).catch(() => []);
+      const shiftDefs = {
+        MORNING: { key: 'MORNING', label: 'Morning', pickupTime: null, dropTime: null, stops: [] },
+        DAY: { key: 'DAY', label: 'Day / Evening', pickupTime: null, dropTime: null, stops: [] },
+      };
+      for (const tt of (templates || [])) {
+        if (!shiftDefs[tt.shift_key]) continue;
+        shiftDefs[tt.shift_key].pickupTime = tt.pickup_time ?? null;
+        shiftDefs[tt.shift_key].dropTime = tt.drop_time ?? null;
+      }
+      for (const s of (shiftStopsRows || [])) {
+        if (!shiftDefs[s.shift_key]) continue;
+        shiftDefs[s.shift_key].stops.push({
+          name: s.name,
+          sequence: s.sequence,
+          scheduledTime: s.scheduled_time ?? null,
+          latitude: s.latitude ?? null,
+          longitude: s.longitude ?? null,
+        });
+      }
+      // Fallback for older routes with no per-shift rows.
+      if (shiftDefs.MORNING.stops.length === 0 && stops.length > 0) {
+        shiftDefs.MORNING.stops = stops.map((stop) => ({
+          name: stop.name, sequence: stop.sequence, scheduledTime: stop.scheduled_time ?? null,
+          latitude: stop.latitude ?? null, longitude: stop.longitude ?? null,
+        }));
+        shiftDefs.MORNING.pickupTime = shiftDefs.MORNING.pickupTime || row.departure_time || null;
+        shiftDefs.MORNING.dropTime = shiftDefs.MORNING.dropTime || row.arrival_time || null;
+      }
+      if (shiftDefs.DAY.stops.length === 0 && String(row.shift || '').toUpperCase() === 'DAY') {
+        shiftDefs.DAY.stops = shiftDefs.MORNING.stops.map((s) => ({ ...s }));
+        shiftDefs.DAY.pickupTime = shiftDefs.DAY.pickupTime || row.departure_time || null;
+        shiftDefs.DAY.dropTime = shiftDefs.DAY.dropTime || row.arrival_time || null;
+      }
+
       const buses = await db.all(
         `SELECT b.id, b.code, b.name, b.registration_no, b.seat_capacity, b.status,
                 b.driver_name, b.driver_phone,
@@ -284,10 +331,7 @@ router.get(
         row.id,
       );
 
-      const schedule = scheduleState({
-        start: row.departure_time,
-        end: row.arrival_time,
-      });
+      const schedule = scheduleState({ start: row.departure_time, end: row.arrival_time });
       const inWindow = schedule === 'live';
       return {
         id: row.id,
@@ -313,29 +357,20 @@ router.get(
           latitude: stop.latitude ?? null,
           longitude: stop.longitude ?? null,
         })),
+        shifts: { morning: shiftDefs.MORNING, day: shiftDefs.DAY },
         buses: buses.map((bus) => {
           const capacity = Number(bus.seat_capacity ?? 0);
           const occupancy = Number(bus.occupancy ?? 0);
           const latitude = bus.last_latitude == null ? null : Number(bus.last_latitude);
           const longitude = bus.last_longitude == null ? null : Number(bus.last_longitude);
           return {
-            id: bus.id,
-            code: bus.code,
-            name: bus.name,
-            registrationNo: bus.registration_no,
-            seatCapacity: capacity,
-            status: bus.status, // Bus physical status; schedule window handled below
-            scheduleState: schedule,
-            scheduleLabel: scheduleLabel(schedule),
-            driverName: bus.driver_name ?? null,
-            driverPhone: bus.driver_phone ?? null,
-            occupancy,
-            utilization: capacity > 0 ? Math.round((occupancy / capacity) * 100) : 0,
-            onBoard: occupancy > 0,
-            lastSeenAt: bus.last_seen_at ?? null,
-            latitude,
-            longitude,
-            hasLocation: latitude != null && longitude != null,
+            id: bus.id, code: bus.code, name: bus.name, registrationNo: bus.registration_no,
+            seatCapacity: capacity, status: bus.status,
+            scheduleState: schedule, scheduleLabel: scheduleLabel(schedule),
+            driverName: bus.driver_name ?? null, driverPhone: bus.driver_phone ?? null,
+            occupancy, utilization: capacity > 0 ? Math.round((occupancy / capacity) * 100) : 0,
+            onBoard: occupancy > 0, lastSeenAt: bus.last_seen_at ?? null,
+            latitude, longitude, hasLocation: latitude != null && longitude != null,
           };
         }),
       };

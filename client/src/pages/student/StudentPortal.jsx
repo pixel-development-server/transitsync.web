@@ -190,11 +190,43 @@ export default function StudentPortal() {
 
   // One route open at a time (accordion); `null` = all collapsed.
   const [openRouteId, setOpenRouteId] = useState(null);
+  const [shiftByRoute, setShiftByRoute] = useState({});
 
   const handleSignOut = useCallback(async () => {
     await signOut();
     navigate('/login', { replace: true });
   }, [signOut, navigate]);
+
+  const routes = scheduleData?.routes ?? [];
+  const myComplaints = myComplaintsData?.tickets ?? [];
+  const routeOptions = (routes || []).map((r) => ({ value: String(r.id), label: `${r.code} - ${r.name}` }));
+  const busOptions = (() => { const seen = new Set(); const out = []; for (const r of routes || []) for (const b of (r.buses||[])) { if (seen.has(b.id)) continue; seen.add(b.id); out.push({ value:String(b.id), label:`${b.code}${b.name ? ` - ${b.name}` : ''}` }); } return out; })();
+
+  // NPT-aware shift selection for double-shift routes (Morning / Day-Evening).
+  const nptNow = new Date(now.toLocaleString('en-US', { timeZone: 'Asia/Kathmandu' }));
+  const nptMinutes = nptNow.getHours() * 60 + nptNow.getMinutes();
+  const defaultShift = nptMinutes >= (12 * 60 + 30) ? 'DAY' : 'MORNING';
+  const getShiftKey = (route) => {
+    const chosen = shiftByRoute[route.id];
+    if (chosen === 'MORNING' || chosen === 'DAY') return chosen;
+    const hasDefault = defaultShift === 'DAY' ? (route?.shifts?.day?.stops?.length || route?.shifts?.day?.pickupTime) : (route?.shifts?.morning?.stops?.length || route?.shifts?.morning?.pickupTime);
+    if (hasDefault) return defaultShift;
+    if (route?.shifts?.day?.stops?.length || route?.shifts?.day?.pickupTime) return 'DAY';
+    return 'MORNING';
+  };
+  const getShift = (route) => {
+    const key = getShiftKey(route);
+    const s = key === 'DAY' ? route?.shifts?.day : route?.shifts?.morning;
+    const fallbackStops = route?.stops ?? [];
+    const stops = (s?.stops && s.stops.length ? s.stops : (key === 'MORNING' ? fallbackStops : []));
+    return {
+      key,
+      label: key === 'DAY' ? 'Day / Evening' : 'Morning',
+      pickupTime: s?.pickupTime || (key === 'MORNING' ? route?.departureTime : null) || route?.departureTime || null,
+      dropTime: s?.dropTime || (key === 'DAY' ? route?.arrivalTime : null) || route?.arrivalTime || null,
+      stops: stops.length ? stops : (key === 'DAY' ? (route?.shifts?.morning?.stops ?? fallbackStops) : fallbackStops),
+    };
+  };
 
   if (loading && !data) {
     return (
@@ -209,10 +241,6 @@ export default function StudentPortal() {
   const pass = data?.pass;
   const live = data?.live;
 
-  const routes = scheduleData?.routes ?? [];
-  const myComplaints = myComplaintsData?.tickets ?? [];
-  const routeOptions = (routes || []).map((r) => ({ value: String(r.id), label: `${r.code} - ${r.name}` }));
-  const busOptions = (() => { const seen = new Set(); const out = []; for (const r of routes || []) for (const b of (r.buses||[])) { if (seen.has(b.id)) continue; seen.add(b.id); out.push({ value:String(b.id), label:`${b.code}${b.name ? ` - ${b.name}` : ''}` }); } return out; })();
 
   async function submitComplaint(e) {
     e.preventDefault();
@@ -234,11 +262,13 @@ export default function StudentPortal() {
     } catch (err) { setComplaintError(err?.message || 'Could not submit complaint.'); }
     finally { setSavingComplaint(false); }
   }
-  const statusOf = (route) =>
-    evaluateBusStatus(
-      { departureTime: route?.departureTime, arrivalTime: route?.arrivalTime },
+  const statusOf = (route) => {
+    const s = getShift(route);
+    return evaluateBusStatus(
+      { departureTime: s?.pickupTime || route?.departureTime, arrivalTime: s?.dropTime || route?.arrivalTime },
       now,
     );
+  };
   const liveCount = routes.filter((route) => statusOf(route).state === 'ACTIVE').length;
   const busCount = routes.reduce((sum, route) => sum + (route.buses?.length ?? 0), 0);
   const riderCount = routes.reduce(
@@ -302,25 +332,25 @@ export default function StudentPortal() {
                 accent
                 asset={ASSETS.branding.iconStudent}
                 label="Student ID"
-                value={student?.studentCode ?? '—'}
-                sub={pass ? `Pass · ${pass.cardStatus ?? 'Issued'}` : student?.program ?? undefined}
+                value={student?.studentCode ?? '?'}
+                sub={pass ? `Pass ? ${pass.cardStatus ?? 'Issued'}` : (student?.program ?? undefined)}
               />
               <Stat
                 icon="route"
                 label="Routes"
-                value={scheduleData ? String(routes.length) : '—'}
-                sub={scheduleData ? `${liveCount} live now` : 'Loading…'}
+                value={scheduleData ? String(routes.length) : '?'}
+                sub={scheduleData ? `${liveCount} live now` : 'Loading?'}
               />
               <Stat
                 icon="bus"
                 label="Shuttles"
-                value={scheduleData ? String(busCount) : '—'}
+                value={scheduleData ? String(busCount) : '?'}
                 sub="on campus routes"
               />
               <Stat
                 icon="activity"
                 label="Riders aboard"
-                value={scheduleData ? String(riderCount) : '—'}
+                value={scheduleData ? String(riderCount) : '?'}
                 sub="scanned on now"
               />
             </div>
@@ -347,8 +377,10 @@ export default function StudentPortal() {
               ) : routes.length ? (
                 <div className="space-y-3">
                   {routes.map((route) => {
+                    const shift = getShift(route);
                     const state = statusOf(route).state;
                     const open = openRouteId === route.id;
+                    const displayStops = shift.stops?.length ? shift.stops : (route.stops || []);
                     return (
                       <article key={route.id} className="card overflow-hidden">
                         <button
@@ -364,14 +396,15 @@ export default function StudentPortal() {
                                 {route.code}
                               </span>
                               {route.isMine ? <Badge tone="accent">Your route</Badge> : null}
+                              {String(route.shift || '').toUpperCase() === 'BOTH' ? <Badge tone="neutral">Morning + Day</Badge> : null}
                             </div>
                             <p className="truncate text-[0.9rem] font-semibold text-mist-100">{route.name}</p>
                             <p className="mt-0.5 truncate text-[0.72rem] text-mist-500">
-                              {route.shift}
-                              <span className="mx-1.5 text-mist-500">·</span>
-                              {route.departureTime} – {route.arrivalTime}
-                              <span className="mx-1.5 text-mist-500">·</span>
-                              {route.stopCount ?? route.stops?.length ?? 0} stops
+                              {shift.label}
+                              <span className="mx-1.5 text-mist-500">?</span>
+                              {shift.pickupTime || route.departureTime} ? {shift.dropTime || route.arrivalTime}
+                              <span className="mx-1.5 text-mist-500">?</span>
+                              {displayStops.length || route.stopCount || 0} stops
                             </p>
                           </div>
                           <div className="flex shrink-0 items-center gap-2">
@@ -392,25 +425,47 @@ export default function StudentPortal() {
                           <div className="overflow-hidden">
                             <div className="border-t border-[var(--border-subtle)] p-4">
                               <p className="mb-3 text-[0.74rem] text-mist-500">
-                                {route.startPoint} → {route.endPoint}
+                                {route.startPoint} ? {route.endPoint}
                                 {route.description ? (
                                   <>
-                                    <span className="mx-1.5 text-mist-500">·</span>
+                                    <span className="mx-1.5 text-mist-500">?</span>
                                     {route.description}
                                   </>
                                 ) : null}
                               </p>
 
+                              <div className="mb-3 flex flex-wrap items-center gap-2">
+                                <span className="text-[0.68rem] font-semibold tracking-wider text-mist-500 uppercase">Shift</span>
+                                <div className="inline-flex rounded-lg border border-white/10 bg-white/5 p-0.5">
+                                  {['MORNING','DAY'].map((k) => {
+                                    const active = shift.key === k;
+                                    const label = k === 'MORNING' ? 'Morning' : 'Day / Evening';
+                                    return (
+                                      <button
+                                        key={k}
+                                        type="button"
+                                        onClick={() => setShiftByRoute((m) => ({ ...m, [route.id]: k }))}
+                                        className={`rounded-md px-2.5 py-1 text-[0.72rem] font-medium transition ${active ? 'bg-sky-500/20 text-sky-200' : 'text-mist-400 hover:text-mist-200'}`}
+                                      >
+                                        {label}
+                                      </button>
+                                    );
+                                  })}
+                                </div>
+                                <span className="text-[0.7rem] text-mist-500">(auto: {defaultShift === 'DAY' ? 'Day / Evening' : 'Morning'} by NPT)</span>
+                              </div>
+
                               <div className="grid gap-4 sm:grid-cols-2">
                                 <div>
-                                  <p className="mb-1.5 text-[0.68rem] font-semibold tracking-wider text-mist-500 uppercase">
-                                    Pickup stops
-                                  </p>
-                                  {route.stops?.length ? (
+                                  <div className="mb-1.5 flex items-center justify-between gap-2">
+                                    <p className="text-[0.68rem] font-semibold tracking-wider text-mist-500 uppercase">Pickup stops</p>
+                                    <span className="text-[0.68rem] text-mist-500">{shift.pickupTime || '?'} ? {shift.dropTime || '?'}</span>
+                                  </div>
+                                  {displayStops.length ? (
                                     <ol className="space-y-1">
-                                      {route.stops.map((stop) => (
+                                      {displayStops.map((stop) => (
                                         <li
-                                          key={stop.sequence}
+                                          key={`${shift.key}-${stop.sequence}-${stop.name}`}
                                           className="flex items-center gap-2 text-[0.8rem] text-mist-300"
                                         >
                                           <span className="grid h-5 w-5 shrink-0 place-items-center rounded-full bg-sky-500/12 text-[0.62rem] font-bold text-sky-400">
@@ -426,7 +481,7 @@ export default function StudentPortal() {
                                       ))}
                                     </ol>
                                   ) : (
-                                    <p className="text-[0.78rem] text-mist-500">No stops recorded for this route.</p>
+                                    <p className="text-[0.78rem] text-mist-500">No stops recorded for this shift.</p>
                                   )}
                                 </div>
 
